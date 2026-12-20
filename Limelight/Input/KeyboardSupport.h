@@ -35,6 +35,10 @@ struct KeyEvent {
 + (void)tapKey:(short)vk ctrl:(BOOL)ctrl alt:(BOOL)alt shift:(BOOL)shift win:(BOOL)win;
 // Release every key and mouse button this app holds down on the host
 + (void)releaseAllKeys;
+// A click or scroll while Cmd is held: letting go of Cmd no longer opens the Start menu
++ (void)noteOtherInput;
+// Let go of the held modifiers, so they don't mix with a shortcut sent by a gesture
++ (void)releaseModifiers;
 
 // Mac shortcuts as Windows shortcuts (Cmd works as Ctrl, Cmd+Tab is Alt+Tab, ...)
 @property (class, nonatomic) BOOL macShortcuts;
@@ -47,6 +51,10 @@ struct KeyEvent {
 // Key commands that claim system shortcuts (Cmd+Space, Cmd+Tab, ...) while captured
 + (NSArray<UIKeyCommand*>*)priorityKeyCommandsWithAction:(SEL)action;
 + (void)handleKeyCommand:(UIKeyCommand*)command;
+// Whether this is the Command or Control key, and which of the two iPadOS takes it for
++ (BOOL)isCommandOrControl:(UIKey*)key control:(BOOL*)control;
+// Follow the keyboard connected now (again after another one connects)
++ (void)watchKeyboard;
 #endif
 
 @end

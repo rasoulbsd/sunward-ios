@@ -8,6 +8,7 @@
 
 #import "KeyboardSupport.h"
 #include <Limelight.h>
+#import <GameController/GameController.h>
 
 NSString* const MLInputCaptureChangedNotification = @"MLInputCaptureChangedNotification";
 NSString* const MLInputQuitRequestedNotification = @"MLInputQuitRequestedNotification";
@@ -47,6 +48,12 @@ static NSMutableSet<NSNumber*>* sPressDown;
 // Keys whose press arrived through a key command first, and when
 static NSMutableDictionary<NSNumber*, NSDate*>* sPulsed;
 static NSMutableSet<NSNumber*>* sSwallowUp;
+// When Cmd went down, until anything else is pressed with it
+static NSDate* sCmdAloneSince;
+// When each key last went down, by its UIKeyboardHIDUsage
+static NSMutableDictionary<NSNumber*, NSDate*>* sDownAt;
+// The key each held Command or Control key was taken for
+static NSMutableDictionary<NSNumber*, NSNumber*>* sModifierAs;
 
 static void MLEnsureState(void) {
     if (sHostDown == nil) {
@@ -55,6 +62,8 @@ static void MLEnsureState(void) {
         sPressDown = [NSMutableSet set];
         sPulsed = [NSMutableDictionary dictionary];
         sSwallowUp = [NSMutableSet set];
+        sDownAt = [NSMutableDictionary dictionary];
+        sModifierAs = [NSMutableDictionary dictionary];
     }
 }
 
@@ -195,6 +204,9 @@ static void MLReleaseCmd(void) {
 
 + (void)streamEnded {
     sStreaming = NO;
+#if !TARGET_OS_TV
+    [self watchKeyboard];
+#endif
     [self updateMenus];
 }
 
@@ -215,10 +227,42 @@ static void MLReleaseCmd(void) {
     [sPressDown removeAllObjects];
     [sPulsed removeAllObjects];
     [sSwallowUp removeAllObjects];
+    [sDownAt removeAllObjects];
+    [sModifierAs removeAllObjects];
+    sCmdAloneSince = nil;
+#if !TARGET_OS_TV
+    [self watchKeyboard];
+#endif
+}
+
++ (void)noteOtherInput {
+    sCmdAloneSince = nil;
+}
+
++ (void)releaseModifiers {
+    MLEnsureState();
+    NSMutableArray<NSNumber*>* held = [NSMutableArray array];
+    for (NSNumber* vk in sHostDown) {
+        short key = [vk shortValue];
+        if ((key >= VK_ML_LSHIFT && key <= VK_ML_LMENU + 1) || key == VK_ML_LWIN || key == VK_ML_LWIN + 1) {
+            [held addObject:vk];
+        }
+    }
+    if ([held containsObject:@(VK_ML_LMENU)] || [held containsObject:@(VK_ML_LMENU + 1)]) {
+        // Windows opens the app's menu when Alt is pressed and released on its own
+        MLTapKey(VK_ML_LCONTROL, MODIFIER_CTRL | MODIFIER_ALT);
+    }
+    for (NSNumber* vk in held) {
+        MLSendKey(NO, [vk shortValue], 0);
+    }
+    sCmdHostKey = 0;
+    sShiftVK = sAltVK = sCtrlVK = 0;
+    sCmdAloneSince = nil;
 }
 
 + (void)releaseAllKeys {
     MLEnsureState();
+    sCmdAloneSince = nil;
     for (NSNumber* vk in [sHostDown allObjects]) {
         LiSendKeyboardEvent(0x8000 | [vk shortValue], KEY_ACTION_UP, 0);
     }
@@ -247,6 +291,8 @@ static void MLReleaseCmd(void) {
     if (press.key != nil) {
         NSNumber* usage = @(press.key.keyCode);
         if (down) {
+            // The key-up this was waiting for went to iPadOS: don't swallow the next one
+            [sSwallowUp removeObject:usage];
             NSDate* pulsed = sPulsed[usage];
             if (pulsed != nil) {
                 [sPulsed removeObjectForKey:usage];
@@ -325,11 +371,50 @@ static void MLUnswapCommandControl(UIKeyboardHIDUsage* usage, UIKeyModifierFlags
     }
 }
 
+static BOOL MLIsCommandOrControl(UIKeyboardHIDUsage usage) {
+    return usage == UIKeyboardHIDUsageKeyboardLeftGUI || usage == UIKeyboardHIDUsageKeyboardRightGUI ||
+        usage == UIKeyboardHIDUsageKeyboardLeftControl || usage == UIKeyboardHIDUsageKeyboardRightControl;
+}
+
+// The key code can still name the key as it was before the swap in the iPad's settings.
+// The modifier flags tell what iPadOS takes the key for.
+static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModifierFlags flags) {
+    UIKeyModifierFlags held = flags & (UIKeyModifierControl | UIKeyModifierCommand);
+    BOOL right = usage == UIKeyboardHIDUsageKeyboardRightGUI || usage == UIKeyboardHIDUsageKeyboardRightControl;
+    if (held == UIKeyModifierControl) {
+        return right ? UIKeyboardHIDUsageKeyboardRightControl : UIKeyboardHIDUsageKeyboardLeftControl;
+    }
+    if (held == UIKeyModifierCommand) {
+        return right ? UIKeyboardHIDUsageKeyboardRightGUI : UIKeyboardHIDUsageKeyboardLeftGUI;
+    }
+    return usage;
+}
+
 + (BOOL)handleUsage:(UIKeyboardHIDUsage)usage down:(BOOL)down flags:(UIKeyModifierFlags)flags {
+    if (MLIsCommandOrControl(usage)) {
+        NSNumber* raw = @(usage);
+        if (down) {
+            // With the other one held too, the flags don't say which is which
+            if (sCmdHostKey == 0 && sCtrlVK == 0) {
+                usage = MLModifierTakenFor(usage, flags);
+            }
+            sModifierAs[raw] = @(usage);
+        }
+        else if (sModifierAs[raw] != nil) {
+            usage = (UIKeyboardHIDUsage)[sModifierAs[raw] integerValue];
+            [sModifierAs removeObjectForKey:raw];
+        }
+    }
     if (self.commandControlSwapped) {
         MLUnswapCommandControl(&usage, &flags);
     }
     NSNumber* usageKey = @(usage);
+    if (down) {
+        sDownAt[usageKey] = [NSDate date];
+        if (usage != UIKeyboardHIDUsageKeyboardLeftGUI && usage != UIKeyboardHIDUsageKeyboardRightGUI) {
+            sCmdAloneSince = nil;
+        }
+    }
     const UIKeyModifierFlags hyper = UIKeyModifierControl | UIKeyModifierAlternate | UIKeyModifierShift;
 
     // Ctrl+Option+Shift+Z releases or captures the keyboard and mouse,
@@ -430,12 +515,21 @@ static void MLUnswapCommandControl(UIKeyboardHIDUsage* usage, UIKeyModifierFlags
         case UIKeyboardHIDUsageKeyboardRightGUI:
             if (down) {
                 if (sCmdHostKey == 0) {
+                    BOOL alone = sShiftVK == 0 && sAltVK == 0 && sCtrlVK == 0;
+                    sCmdAloneSince = alone ? [NSDate date] : nil;
                     sCmdHostKey = VK_ML_LCONTROL;
                     MLSendKey(YES, VK_ML_LCONTROL, MLHostModifiers(-1, -1, -1));
                 }
             }
             else {
+                // Pressed and released on its own: the Windows key
+                BOOL tapped = sCmdAloneSince != nil && -[sCmdAloneSince timeIntervalSinceNow] < 0.5;
+                sCmdAloneSince = nil;
                 MLReleaseCmd();
+                if (tapped) {
+                    MLSendKey(YES, VK_ML_LWIN, MODIFIER_META);
+                    MLSendKey(NO, VK_ML_LWIN, 0);
+                }
             }
             return YES;
         default:
@@ -646,6 +740,71 @@ static void MLUnswapCommandControl(UIKeyboardHIDUsage* usage, UIKeyModifierFlags
     [self handleUsage:usage down:YES flags:command.modifierFlags];
     [self handleUsage:usage down:NO flags:command.modifierFlags];
     sPulsed[usageKey] = [NSDate date];
+}
+
++ (BOOL)isCommandOrControl:(UIKey*)key control:(BOOL*)control {
+    if (!MLIsCommandOrControl(key.keyCode)) {
+        return NO;
+    }
+    UIKeyboardHIDUsage usage = MLModifierTakenFor(key.keyCode, key.modifierFlags);
+    *control = usage == UIKeyboardHIDUsageKeyboardLeftControl || usage == UIKeyboardHIDUsageKeyboardRightControl;
+    return YES;
+}
+
++ (void)watchKeyboard {
+    GCKeyboardInput* input = GCKeyboard.coalescedKeyboard.keyboardInput;
+    if (!sStreaming) {
+        input.keyChangedHandler = nil;
+        return;
+    }
+    input.keyChangedHandler = ^(GCKeyboardInput* keyboard, GCControllerButtonInput* key, GCKeyCode keyCode, BOOL pressed) {
+        // With the iPad locked to the app, Cmd+Tab and Cmd+Space do nothing on the iPad,
+        // and UIKit may not report them either
+        if (UIAccessibilityIsGuidedAccessEnabled() && [KeyboardSupport streamOwnsKeyboard] && [KeyboardSupport macShortcuts]) {
+            [KeyboardSupport lockedKeyboard:keyboard changed:keyCode pressed:pressed];
+        }
+    };
+}
+
++ (void)lockedKeyboard:(GCKeyboardInput*)keyboard changed:(GCKeyCode)keyCode pressed:(BOOL)pressed {
+    MLEnsureState();
+    // Give UIKit the time to report the key itself
+    const int64_t wait = 60 * NSEC_PER_MSEC;
+    
+    if (pressed && sCmdHostKey != 0 && (keyCode == GCKeyCodeTab || keyCode == GCKeyCodeSpacebar)) {
+        [self noteOtherInput];
+        UIKeyboardHIDUsage usage = keyCode == GCKeyCodeTab ? UIKeyboardHIDUsageKeyboardTab : UIKeyboardHIDUsageKeyboardSpacebar;
+        NSDate* earliest = [NSDate dateWithTimeIntervalSinceNow:-0.1];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait), dispatch_get_main_queue(), ^{
+            NSDate* reported = sDownAt[@(usage)];
+            if (![self streamOwnsKeyboard] || (reported != nil && [reported compare:earliest] == NSOrderedDescending)) {
+                return;
+            }
+            if (sCmdHostKey != 0) {
+                UIKeyModifierFlags command = self.commandControlSwapped ? UIKeyModifierControl : UIKeyModifierCommand;
+                [self handleUsage:usage down:YES flags:command];
+                [self handleUsage:usage down:NO flags:command];
+            }
+            else if (usage == UIKeyboardHIDUsageKeyboardTab) {
+                // Cmd is already up again
+                MLTapCombo((MLCombo){ VK_ML_TAB, .alt = YES });
+            }
+            else {
+                MLTapCombo((MLCombo){ VK_ML_S, .win = YES });
+            }
+            sPulsed[@(usage)] = [NSDate date];
+        });
+    }
+    else if (!pressed && (keyCode == GCKeyCodeLeftGUI || keyCode == GCKeyCodeRightGUI)) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, wait), dispatch_get_main_queue(), ^{
+            for (NSNumber* held in @[@(GCKeyCodeLeftGUI), @(GCKeyCodeRightGUI), @(GCKeyCodeLeftControl), @(GCKeyCodeRightControl)]) {
+                if ([keyboard buttonForKeyCode:[held integerValue]].pressed) {
+                    return;
+                }
+            }
+            MLReleaseCmd();
+        });
+    }
 }
 #endif
 

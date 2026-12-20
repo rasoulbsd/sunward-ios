@@ -108,7 +108,7 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
         @{ @"title": @"Set up once",
            @"rows": @[ @"Open the iPad's Settings, then Accessibility, then Guided Access.",
                        @"Turn on Guided Access and set a passcode. You can also turn on Face ID or Touch ID there." ],
-           @"footer": @"iPadOS acts on shortcuts like Cmd+Space and on three-finger trackpad swipes before any app sees them. Guided Access turns them off, so the keys go to your PC." },
+           @"footer": @"iPadOS acts on shortcuts like Cmd+Space and on three-finger trackpad swipes before any app sees them. Guided Access turns them off. For desktops and Task View on the PC, hold Option and swipe with two fingers. For Cmd+Tab, also set up \"Cmd+Tab on the PC\" in the settings." },
         @{ @"title": @"Lock",
            @"rows": @[ @"Start a stream and triple-click the top button (or the Home button).",
                        @"The first time, keep Touch and Keyboards on under Options, then tap Start." ] },
@@ -170,6 +170,9 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
 
 @implementation MLCommandTabViewController {
     NSArray<NSString*>* _steps;
+    // Pressing Command here tells whether the iPad swaps the keys
+    NSString* _checkText;
+    NSString* _checkSymbol;
 }
 
 - (instancetype)init {
@@ -177,8 +180,34 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
     self.title = @"Cmd+Tab on the PC";
     _steps = @[ @"Open the iPad's Settings, then General, then Keyboard, then Hardware Keyboard, then Modifier Keys.",
                 @"Set Command Key to Control, and Control Key to Command.",
-                @"Come back here and turn on the switch above." ];
+                @"Come back here and press the Command key. The switch above turns on by itself." ];
+    _checkText = @"Press the Command key to check";
+    _checkSymbol = @"keyboard";
     return self;
+}
+
+- (BOOL)canBecomeFirstResponder {
+    return YES;
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self becomeFirstResponder];
+}
+
+- (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
+    for (UIPress* press in presses) {
+        BOOL control = NO;
+        if (press.key != nil && [KeyboardSupport isCommandOrControl:press.key control:&control]) {
+            // Command arriving as Control means the iPad swaps them
+            KeyboardSupport.commandControlSwapped = control;
+            _checkText = control ? @"Ready: Cmd+Tab goes to the PC" : @"The iPad still keeps Cmd+Tab: follow the steps below";
+            _checkSymbol = control ? @"checkmark.circle.fill" : @"exclamationmark.triangle";
+            [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationNone];
+            return;
+        }
+    }
+    [super pressesBegan:presses withEvent:event];
 }
 
 - (void)viewDidLoad {
@@ -193,7 +222,7 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return section == 0 ? 1 : _steps.count;
+    return section == 0 ? 2 : _steps.count;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -211,7 +240,11 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
     UIListContentConfiguration* content = [cell defaultContentConfiguration];
     content.textProperties.color = MLTextColor();
     content.imageProperties.tintColor = MLSecondaryTextColor();
-    if (indexPath.section == 0) {
+    if (indexPath.section == 0 && indexPath.row == 1) {
+        content.text = _checkText;
+        content.image = [UIImage systemImageNamed:_checkSymbol];
+    }
+    else if (indexPath.section == 0) {
         content.text = @"Command and Control are swapped";
         content.image = [UIImage systemImageNamed:@"command"];
         UISwitch* toggle = [[UISwitch alloc] init];
@@ -240,6 +273,7 @@ typedef NS_ENUM(NSInteger, MLKeyboardRow) {
     MLKeyboardRowMacShortcuts = 100,
     MLKeyboardRowMenuButton,
     // iPad only
+    MLKeyboardRowOptionSwipe,
     MLKeyboardRowLock,
     MLKeyboardRowLockReminder,
 };
@@ -315,7 +349,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
     switch (section) {
         case MLTrackpadSectionPointer: return MLPointerRowCount;
         case MLTrackpadSectionPinch: return 1;
-        case MLTrackpadSectionKeyboard: return [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad ? 4 : 2;
+        case MLTrackpadSectionKeyboard: return [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad ? 5 : 2;
         case MLTrackpadSectionReset: return 1;
         default: return [self gesturesForSection:section].count;
     }
@@ -342,9 +376,9 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLTrackpadSectionThreeFinger:
             return MLTrackpadSettings.threeFingerDrag ? @"Three-finger swipes are off while three-finger drag is on." : nil;
         case MLTrackpadSectionFourFinger:
-            return @"Desktop and window shortcuts are sent as Windows keyboard shortcuts.";
+            return @"These swipes are for the touchscreen. iPadOS keeps them to itself on the iPad keyboard's trackpad, so hold Option and swipe with two fingers there. With Option+Shift it does the three-finger swipes.";
         case MLTrackpadSectionKeyboard:
-            return @"Cmd works as Ctrl. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen.";
+            return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen.";
         default:
             return nil;
     }
@@ -480,6 +514,8 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
                     return [self switchCellWithTitle:@"Mac shortcuts as Windows shortcuts" symbol:@"command" on:KeyboardSupport.macShortcuts tag:MLKeyboardRowMacShortcuts];
                 case MLKeyboardRowMenuButton:
                     return [self switchCellWithTitle:@"Round menu button during a stream" symbol:@"slider.horizontal.3" on:MLStreamMenu.showsButton tag:MLKeyboardRowMenuButton];
+                case MLKeyboardRowOptionSwipe:
+                    return [self switchCellWithTitle:@"Option + two-finger swipe" symbol:@"option" on:MLTrackpadSettings.optionSwipe tag:MLKeyboardRowOptionSwipe];
                 case MLKeyboardRowLock:
                     return [self valueCellWithTitle:@"Full iPad lock" value:UIAccessibilityIsGuidedAccessEnabled() ? @"On" : @"How to" symbol:@"lock"];
                 default:
@@ -532,6 +568,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLKeyboardRowMacShortcuts: KeyboardSupport.macShortcuts = sender.on; break;
         case MLKeyboardRowMenuButton: MLStreamMenu.showsButton = sender.on; break;
         case MLKeyboardRowLockReminder: MLStreamMenu.remindsToLock = sender.on; break;
+        case MLKeyboardRowOptionSwipe: MLTrackpadSettings.optionSwipe = sender.on; break;
         default: break;
     }
 }

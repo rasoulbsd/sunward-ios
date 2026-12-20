@@ -10,12 +10,13 @@ Sunward is a client for iPhone and iPad that connects to a [Sunshine](https://gi
   - Ctrl+Option+Shift+Z releases them to the iPad and captures them again
   - Cmd+Option+Q (or Ctrl+Option+Shift+Q) ends the stream
 - The stream stays connected when you switch to another app, in a small floating window if you like (Settings → When you switch apps)
+- Option with a two-finger swipe on the iPad keyboard's trackpad switches desktops and opens Task View, since iPadOS keeps three- and four-finger swipes to itself
 - Cmd+Tab and Cmd+Space on the PC without locking the iPad, by swapping two keys (Settings → Cmd+Tab on the PC)
 - Ctrl+Option+Shift with S shows statistics, with V types the clipboard on the PC, and with M switches between trackpad and touchscreen
 - Built-in Tailscale: reach your PC from anywhere without the Tailscale app (Settings → Tailscale)
 - A round menu during the stream for the keyboard, Windows shortcuts and stream settings
 - Pictures in the shape and resolution of your screen
-- Mac shortcuts sent as their Windows equivalents: Cmd as Ctrl, Cmd+Tab as Alt+Tab, Cmd+Space as Windows search, Cmd+Q as Alt+F4, and more
+- Mac shortcuts sent as their Windows equivalents: Cmd as Ctrl, Cmd on its own as the Windows key, Cmd+Tab as Alt+Tab, Cmd+Space as Windows search, Cmd+Q as Alt+F4, and more
 
 ## Install
 

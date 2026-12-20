@@ -63,6 +63,7 @@ static NSString* const kTapToDragKey = @"ml.trackpad.tapToDrag";
 static NSString* const kThreeFingerDragKey = @"ml.trackpad.threeFingerDrag";
 static NSString* const kPointerAccelerationKey = @"ml.trackpad.pointerAcceleration";
 static NSString* const kGestureHapticsKey = @"ml.trackpad.gestureHaptics";
+static NSString* const kOptionSwipeKey = @"ml.trackpad.optionSwipe";
 static NSString* const kPointerSpeedKey = @"ml.trackpad.pointerSpeed";
 static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
 
@@ -232,6 +233,8 @@ static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
 + (void)setPointerAcceleration:(BOOL)value { [[self defaults] setBool:value forKey:kPointerAccelerationKey]; }
 + (BOOL)gestureHaptics { return [self boolForKey:kGestureHapticsKey defaultValue:YES]; }
 + (void)setGestureHaptics:(BOOL)value { [[self defaults] setBool:value forKey:kGestureHapticsKey]; }
++ (BOOL)optionSwipe { return [self boolForKey:kOptionSwipeKey defaultValue:YES]; }
++ (void)setOptionSwipe:(BOOL)value { [[self defaults] setBool:value forKey:kOptionSwipeKey]; }
 + (float)pointerSpeed { return MAX(0.5f, MIN(3.0f, [self floatForKey:kPointerSpeedKey defaultValue:1.0f])); }
 + (void)setPointerSpeed:(float)value { [[self defaults] setFloat:value forKey:kPointerSpeedKey]; }
 + (float)scrollSpeed { return MAX(0.5f, MIN(3.0f, [self floatForKey:kScrollSpeedKey defaultValue:1.0f])); }
@@ -243,7 +246,7 @@ static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
         [defaults removeObjectForKey:[kGestureKeyPrefix stringByAppendingFormat:@"%ld", (long)gesture]];
     }
     for (NSString* key in @[kPinchModeKey, kNaturalScrollingKey, kInertialScrollingKey, kHorizontalScrollingKey,
-                            kTapToDragKey, kThreeFingerDragKey, kPointerAccelerationKey, kGestureHapticsKey,
+                            kTapToDragKey, kThreeFingerDragKey, kPointerAccelerationKey, kGestureHapticsKey, kOptionSwipeKey,
                             kPointerSpeedKey, kScrollSpeedKey, @"ml.keyboard.macShortcuts", @"ml.keyboard.commandControlSwapped",
                             @"ml.stream.menuButton", @"ml.stream.menuEdge", @"ml.stream.menuOffset", @"ml.stream.lockReminder"]) {
         [defaults removeObjectForKey:key];

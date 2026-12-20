@@ -84,6 +84,7 @@ typedef NS_ENUM(NSInteger, MLTrackpadPinchMode) {
 @property (class, nonatomic) BOOL threeFingerDrag;    // Replaces 3-finger swipes
 @property (class, nonatomic) BOOL pointerAcceleration;
 @property (class, nonatomic) BOOL gestureHaptics;
+@property (class, nonatomic) BOOL optionSwipe;        // Option + two fingers on a hardware trackpad
 @property (class, nonatomic) float pointerSpeed;      // 0.5 - 3.0
 @property (class, nonatomic) float scrollSpeed;       // 0.5 - 3.0
 
@@ -94,6 +95,8 @@ typedef NS_ENUM(NSInteger, MLTrackpadPinchMode) {
 @interface RelativeTouchHandler : UIResponder
 
 -(id)initWithView:(StreamView*)view;
+// Do what the settings say for a gesture
+-(void)performGesture:(MLTrackpadGesture)gesture;
 
 @end
 

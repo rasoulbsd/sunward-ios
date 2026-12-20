@@ -42,6 +42,9 @@
 #if !TARGET_OS_TV
     NSInteger lastHingeStatus;
     UIPinchGestureRecognizer* trackpadPinchRecognizer;
+    // A two-finger swipe with Option held, and whether it already did its action
+    BOOL optionSwipe, optionSwipeDone;
+    RelativeTouchHandler* optionSwipeHandler;
 #endif
     
     NSDictionary<NSString *, NSNumber *> *dictCodes;
@@ -570,6 +573,7 @@
             }
             
             if (changedButtons & buttonFlag) {
+                [KeyboardSupport noteOtherInput];
                 LiSendMouseButtonEvent(buttonAction, i);
             }
         }
@@ -655,6 +659,9 @@
 
 - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event {
     BOOL handled = NO;
+    
+    // iPadOS took the keys for itself: Cmd wasn't tapped on its own
+    [KeyboardSupport noteOtherInput];
     
     for (UIPress* press in presses) {
         // Treat it like the key being let go, so nothing stays held on the host
@@ -787,8 +794,56 @@
     }
 }
 
+// iPadOS keeps swipes with three and four fingers on a trackpad to itself, also when it's
+// locked to the app. Two fingers with Option held do the same here: the four-finger
+// swipes, or the three-finger ones with Shift held too.
+- (BOOL)handleOptionSwipe:(UIPanGestureRecognizer *)gesture {
+    UIGestureRecognizerState state = gesture.state;
+    if (state == UIGestureRecognizerStateBegan) {
+        UIKeyModifierFlags held = gesture.modifierFlags & (UIKeyModifierAlternate | UIKeyModifierControl | UIKeyModifierCommand);
+        optionSwipe = held == UIKeyModifierAlternate && MLTrackpadSettings.optionSwipe;
+        optionSwipeDone = NO;
+    }
+    if (!optionSwipe) {
+        return NO;
+    }
+    if (state != UIGestureRecognizerStateBegan && state != UIGestureRecognizerStateChanged) {
+        optionSwipe = NO;
+        return YES;
+    }
+    
+    CGPoint moved = [gesture translationInView:self];
+    if (optionSwipeDone || hypot(moved.x, moved.y) < 40) {
+        return YES;
+    }
+    optionSwipeDone = YES;
+    
+    BOOL three = (gesture.modifierFlags & UIKeyModifierShift) != 0;
+    MLTrackpadGesture swipe;
+    if (fabs(moved.x) > fabs(moved.y)) {
+        swipe = moved.x < 0 ? (three ? MLTrackpadGestureThreeFingerSwipeLeft : MLTrackpadGestureFourFingerSwipeLeft) :
+            (three ? MLTrackpadGestureThreeFingerSwipeRight : MLTrackpadGestureFourFingerSwipeRight);
+    }
+    else {
+        swipe = moved.y < 0 ? (three ? MLTrackpadGestureThreeFingerSwipeUp : MLTrackpadGestureFourFingerSwipeUp) :
+            (three ? MLTrackpadGestureThreeFingerSwipeDown : MLTrackpadGestureFourFingerSwipeDown);
+    }
+    [KeyboardSupport releaseModifiers];
+    if (optionSwipeHandler == nil) {
+        optionSwipeHandler = [[RelativeTouchHandler alloc] initWithView:self];
+    }
+    [optionSwipeHandler performGesture:swipe];
+    return YES;
+}
+
 - (void)mouseWheelMovedContinuous:(UIPanGestureRecognizer *)gesture {
     if (![KeyboardSupport inputCaptured]) {
+        lastScrollTranslation = CGPointMake(0, 0);
+        optionSwipe = NO;
+        return;
+    }
+    [KeyboardSupport noteOtherInput];
+    if ([self handleOptionSwipe:gesture]) {
         lastScrollTranslation = CGPointMake(0, 0);
         return;
     }
@@ -831,6 +886,7 @@
         lastScrollTranslation = CGPointMake(0, 0);
         return;
     }
+    [KeyboardSupport noteOtherInput];
     
     switch (gesture.state) {
         case UIGestureRecognizerStateBegan:

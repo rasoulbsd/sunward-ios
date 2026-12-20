@@ -828,6 +828,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
             return;
         }
         self->_receivedMouseButtonEvents = YES;
+        [KeyboardSupport noteOtherInput];
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_LEFT);
     };
     mouse.mouseInput.middleButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
@@ -835,6 +836,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
             return;
         }
         self->_receivedMouseButtonEvents = YES;
+        [KeyboardSupport noteOtherInput];
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_MIDDLE);
     };
     mouse.mouseInput.rightButton.pressedChangedHandler = ^(GCControllerButtonInput * _Nonnull button, float value, BOOL pressed) {
@@ -842,6 +844,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
             return;
         }
         self->_receivedMouseButtonEvents = YES;
+        [KeyboardSupport noteOtherInput];
         LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
     };
     
@@ -852,6 +855,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
                     return;
                 }
                 self->_receivedMouseButtonEvents = YES;
+                [KeyboardSupport noteOtherInput];
                 LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X1);
             };
         }
@@ -861,6 +865,7 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
                     return;
                 }
                 self->_receivedMouseButtonEvents = YES;
+                [KeyboardSupport noteOtherInput];
                 LiSendMouseButtonEvent(pressed ? BUTTON_ACTION_PRESS : BUTTON_ACTION_RELEASE, BUTTON_X2);
             };
         }
@@ -1184,6 +1189,9 @@ static const double MOUSE_SPEED_DIVISOR = 1.25;
     }];
     _keyboardConnectObserver = [[NSNotificationCenter defaultCenter] addObserverForName:GCKeyboardDidConnectNotification object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) {
         Log(LOG_I, @"Keyboard connected!");
+#if !TARGET_OS_TV
+        [KeyboardSupport watchKeyboard];
+#endif
         
         // Re-evaluate the on-screen control mode
         [self updateAutoOnScreenControlMode];
