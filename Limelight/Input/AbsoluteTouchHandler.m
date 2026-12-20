@@ -7,10 +7,11 @@
 //
 
 #import "AbsoluteTouchHandler.h"
+#import "RelativeTouchHandler.h"
 
 #include <Limelight.h>
 
-// How long the fingers must be stationary to start a right click
+// How long the finger must be stationary to start a right click
 #define LONG_PRESS_ACTIVATION_DELAY 0.650f
 
 // How far the finger can move before it cancels a right click
@@ -22,99 +23,268 @@
 // How far the finger can move before it can override the double tap deadzone
 #define DOUBLE_TAP_DEAD_ZONE_DELTA 0.025f
 
+// How long to wait for a second finger before the first one presses the mouse button
+#define PRESS_DELAY 0.080f
+
+static NSString* const kMouseKey = @"ml.touch.mouse";
+
 @implementation AbsoluteTouchHandler {
     StreamView* view;
     
+    // Recognizes the gestures with several fingers, as in trackpad mode
+    RelativeTouchHandler* gestures;
+    // The fingers on the screen are a gesture, until all of them are lifted
+    BOOL inGesture;
+    
+    // Real touches: the IDs of the fingers that are down on the host
+    BOOL realTouches;
+    NSMapTable<UITouch*, NSNumber*>* touchIds;
+    uint32_t nextTouchId;
+    
+    // Mouse: what the only finger is doing
+    NSTimer* pressTimer;
     NSTimer* longPressTimer;
-    UITouch* lastTouchDown;
-    CGPoint lastTouchDownLocation;
-    UITouch* lastTouchUp;
+    BOOL leftDown, rightDown;
+    CGPoint touchDownLocation;
+    NSTimeInterval lastTouchUpTime;
     CGPoint lastTouchUpLocation;
+}
+
++ (BOOL)actsAsMouse {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:kMouseKey];
+}
+
++ (void)setActsAsMouse:(BOOL)mouse {
+    [[NSUserDefaults standardUserDefaults] setBool:mouse forKey:kMouseKey];
 }
 
 - (id)initWithView:(StreamView*)view {
     self = [self init];
     self->view = view;
+    gestures = [[RelativeTouchHandler alloc] initWithView:view];
+    touchIds = [NSMapTable strongToStrongObjectsMapTable];
     return self;
 }
 
-- (void)onLongPressStart:(NSTimer*)timer {
+- (void)dealloc {
+    [pressTimer invalidate];
+    [longPressTimer invalidate];
+    if (touchIds.count > 0) {
+        LiSendTouchEvent(LI_TOUCH_EVENT_CANCEL_ALL, 0, 0, 0, 0, 0, 0, LI_ROT_UNKNOWN);
+    }
+}
+
+// Fingers on the screen, without a pencil or the pointer of a mouse
+- (NSUInteger)fingersDown:(UIEvent*)event {
+    NSUInteger count = 0;
+    for (UITouch* touch in [event allTouches]) {
+        if (touch.type == UITouchTypeDirect && touch.phase != UITouchPhaseEnded && touch.phase != UITouchPhaseCancelled) {
+            count++;
+        }
+    }
+    return count;
+}
+
+// How far apart two points are, as a part of the view's size
+- (CGFloat)distanceFrom:(CGPoint)a to:(CGPoint)b {
+    return hypot((a.x - b.x) / view.bounds.size.width, (a.y - b.y) / view.bounds.size.height);
+}
+
+#pragma mark Real touches
+
+- (void)sendTouch:(UITouch*)touch type:(uint8_t)type {
+    NSNumber* touchId = [touchIds objectForKey:touch];
+    if (touchId == nil) {
+        return;
+    }
+    CGPoint location = [view adjustCoordinatesForVideoArea:[touch locationInView:view]];
+    CGSize size = [view getVideoAreaSize];
+    LiSendTouchEvent(type, [touchId unsignedIntValue], location.x / size.width, location.y / size.height, 0, 0, 0, LI_ROT_UNKNOWN);
+}
+
+- (void)cancelRealTouches {
+    for (UITouch* touch in touchIds) {
+        [self sendTouch:touch type:LI_TOUCH_EVENT_CANCEL];
+    }
+    [touchIds removeAllObjects];
+}
+
+#pragma mark Mouse
+
+- (void)stopTimers {
+    [pressTimer invalidate];
+    pressTimer = nil;
+    [longPressTimer invalidate];
+    longPressTimer = nil;
+}
+
+- (void)pressLeft {
+    [pressTimer invalidate];
+    pressTimer = nil;
+    if (!leftDown && !rightDown) {
+        leftDown = YES;
+        LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, BUTTON_LEFT);
+    }
+}
+
+- (void)releaseButtons {
+    if (leftDown) {
+        leftDown = NO;
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    }
+    if (rightDown) {
+        rightDown = NO;
+        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
+    }
+}
+
+- (void)onLongPress {
     // Raise the left click and start a right click
-    LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
+    [self releaseButtons];
+    rightDown = YES;
     LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, BUTTON_RIGHT);
 }
 
-- (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {
-    // Ignore touch down events with more than one finger
-    if ([[event allTouches] count] > 1) {
-        return;
-    }
-    
-    UITouch* touch = [touches anyObject];
-    CGPoint touchLocation = [touch locationInView:view];
+- (void)mouseDown:(UITouch*)touch {
+    CGPoint location = [touch locationInView:view];
     
     // Don't reposition for finger down events within the deadzone. This makes double-clicking easier.
-    if (touch.timestamp - lastTouchUp.timestamp > DOUBLE_TAP_DEAD_ZONE_DELAY ||
-        sqrt(pow((touchLocation.x / view.bounds.size.width) - (lastTouchUpLocation.x / view.bounds.size.width), 2) +
-             pow((touchLocation.y / view.bounds.size.height) - (lastTouchUpLocation.y / view.bounds.size.height), 2)) > DOUBLE_TAP_DEAD_ZONE_DELTA) {
-        [view updateCursorLocation:touchLocation isMouse:NO];
+    if (touch.timestamp - lastTouchUpTime > DOUBLE_TAP_DEAD_ZONE_DELAY ||
+        [self distanceFrom:location to:lastTouchUpLocation] > DOUBLE_TAP_DEAD_ZONE_DELTA) {
+        [view updateCursorLocation:location isMouse:NO];
+    }
+    touchDownLocation = location;
+    
+    [self stopTimers];
+    __weak typeof(self) weakSelf = self;
+    pressTimer = [NSTimer scheduledTimerWithTimeInterval:PRESS_DELAY repeats:NO block:^(NSTimer* timer) {
+        [weakSelf pressLeft];
+    }];
+    longPressTimer = [NSTimer scheduledTimerWithTimeInterval:LONG_PRESS_ACTIVATION_DELAY repeats:NO block:^(NSTimer* timer) {
+        [weakSelf onLongPress];
+    }];
+}
+
+- (void)mouseMoved:(UITouch*)touch {
+    CGPoint location = [touch locationInView:view];
+    if (pressTimer != nil || longPressTimer.valid) {
+        if ([self distanceFrom:location to:touchDownLocation] <= LONG_PRESS_ACTIVATION_DELTA) {
+            if (pressTimer != nil) {
+                return;
+            }
+        }
+        else {
+            // Moved too far since touch down: a drag that starts where the finger went down
+            [self pressLeft];
+            [self stopTimers];
+        }
+    }
+    [view updateCursorLocation:location isMouse:NO];
+}
+
+- (void)mouseUp:(UITouch*)touch cancelled:(BOOL)cancelled {
+    if (pressTimer != nil && !cancelled) {
+        // A tap that was shorter than the delay
+        [self pressLeft];
+    }
+    [self stopTimers];
+    [self releaseButtons];
+    
+    // Remember this last touch for touch-down deadzoning
+    lastTouchUpTime = touch.timestamp;
+    lastTouchUpLocation = [touch locationInView:view];
+}
+
+#pragma mark Touches
+
+- (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {
+    NSUInteger count = [self fingersDown:event];
+    if (count <= touches.count) {
+        // The first fingers: nothing is left from before
+        [self cancelRealTouches];
+        inGesture = NO;
+        [gestures stopMomentum];
+        realTouches = ![AbsoluteTouchHandler actsAsMouse] && (LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS) != 0;
     }
     
-    // Press the left button down
-    LiSendMouseButtonEvent(BUTTON_ACTION_PRESS, BUTTON_LEFT);
+    if (!inGesture && count >= (realTouches ? 3 : 2)) {
+        // Windows handles one and two real fingers itself. The rest is for the gestures in the settings.
+        inGesture = YES;
+        [self cancelRealTouches];
+        [self stopTimers];
+        [self releaseButtons];
+        [gestures beginSequence];
+    }
     
-    // Start the long press timer
-    longPressTimer = [NSTimer scheduledTimerWithTimeInterval:LONG_PRESS_ACTIVATION_DELAY
-                                                      target:self
-                                                    selector:@selector(onLongPressStart:)
-                                                    userInfo:nil
-                                                     repeats:NO];
-    
-    lastTouchDown = touch;
-    lastTouchDownLocation = touchLocation;
+    if (inGesture) {
+        [gestures touchesBegan:touches withEvent:event];
+    }
+    else if (realTouches) {
+        for (UITouch* touch in touches) {
+            if (touch.type == UITouchTypeDirect) {
+                [touchIds setObject:@(nextTouchId++) forKey:touch];
+                [self sendTouch:touch type:LI_TOUCH_EVENT_DOWN];
+            }
+        }
+    }
+    else {
+        [self mouseDown:[touches anyObject]];
+    }
 }
 
 - (void)touchesMoved:(NSSet *)touches withEvent:(UIEvent *)event {
-    // Ignore touch move events with more than one finger
-    if ([[event allTouches] count] > 1) {
-        return;
+    if (inGesture) {
+        // The last finger of a gesture doesn't move the pointer
+        if ([self fingersDown:event] > 1) {
+            [gestures touchesMoved:touches withEvent:event];
+        }
     }
-    
-    UITouch* touch = [touches anyObject];
-    CGPoint touchLocation = [touch locationInView:view];
-    
-    if (sqrt(pow((touchLocation.x / view.bounds.size.width) - (lastTouchDownLocation.x / view.bounds.size.width), 2) +
-             pow((touchLocation.y / view.bounds.size.height) - (lastTouchDownLocation.y / view.bounds.size.height), 2)) > LONG_PRESS_ACTIVATION_DELTA) {
-        // Moved too far since touch down. Cancel the long press timer.
-        [longPressTimer invalidate];
-        longPressTimer = nil;
+    else if (realTouches) {
+        for (UITouch* touch in touches) {
+            [self sendTouch:touch type:LI_TOUCH_EVENT_MOVE];
+        }
     }
-    
-    [view updateCursorLocation:[[touches anyObject] locationInView:view] isMouse:NO];
+    else {
+        [self mouseMoved:[touches anyObject]];
+    }
 }
 
 - (void)touchesEnded:(NSSet *)touches withEvent:(UIEvent *)event {
-    // Only fire this logic if all touches have ended
-    if ([[event allTouches] count] == [touches count]) {
-        // Cancel the long press timer
-        [longPressTimer invalidate];
-        longPressTimer = nil;
-
-        // Left button up on finger up
-        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
-
-        // Raise right button too in case we triggered a long press gesture
-        LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
-        
-        // Remember this last touch for touch-down deadzoning
-        lastTouchUp = [touches anyObject];
-        lastTouchUpLocation = [lastTouchUp locationInView:view];
+    if (inGesture) {
+        [gestures touchesEnded:touches withEvent:event];
+    }
+    else if (realTouches) {
+        for (UITouch* touch in touches) {
+            [self sendTouch:touch type:LI_TOUCH_EVENT_UP];
+            [touchIds removeObjectForKey:touch];
+        }
+    }
+    else {
+        [self mouseUp:[touches anyObject] cancelled:NO];
+    }
+    
+    if ([self fingersDown:event] == 0) {
+        inGesture = NO;
     }
 }
 
 - (void)touchesCancelled:(NSSet *)touches withEvent:(UIEvent *)event {
-    // Treat this as a normal touchesEnded event
-    [self touchesEnded:touches withEvent:event];
+    if (inGesture) {
+        [gestures touchesCancelled:touches withEvent:event];
+    }
+    else if (realTouches) {
+        for (UITouch* touch in touches) {
+            [self sendTouch:touch type:LI_TOUCH_EVENT_CANCEL];
+            [touchIds removeObjectForKey:touch];
+        }
+    }
+    else {
+        [self mouseUp:[touches anyObject] cancelled:YES];
+    }
+    
+    if ([self fingersDown:event] == 0) {
+        inGesture = NO;
+    }
 }
 
 @end

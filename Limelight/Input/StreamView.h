@@ -29,6 +29,8 @@
 - (void) showOnScreenControls;
 - (OnScreenControlsLevel) getCurrentOscState;
 - (CGSize) getVideoAreaSize;
+// A point in this view, relative to the video and confined to it
+- (CGPoint) adjustCoordinatesForVideoArea:(CGPoint)point;
 - (void) toggleKeyboard;
 // How the video fits our bounds (VIDEO_SCALING_*). Can change during a stream.
 @property (nonatomic) int videoScalingMode;

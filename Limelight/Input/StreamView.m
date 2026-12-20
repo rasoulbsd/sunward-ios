@@ -77,8 +77,7 @@
 #else
     onScreenControls = [[OnScreenControls alloc] initWithView:self controllerSup:controllerSupport streamConfig:streamConfig];
     
-    // Pinches on a hardware trackpad zoom the app on the host, like on a laptop.
-    // (The touchscreen mode's scroll view already zooms the stream with them.)
+    // Pinches on a hardware trackpad zoom the app on the host, like on a laptop
     trackpadPinchRecognizer = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(trackpadPinched:)];
     trackpadPinchRecognizer.allowedTouchTypes = @[@(UITouchTypeIndirectPointer)];
     [self addGestureRecognizer:trackpadPinchRecognizer];
@@ -168,7 +167,6 @@
     if (![touchHandler isKindOfClass:handlerClass]) {
         touchHandler = [[handlerClass alloc] initWithView:self];
     }
-    trackpadPinchRecognizer.enabled = !absoluteTouchMode;
     
     OnScreenControlsLevel level = (OnScreenControlsLevel)onscreenControls;
     if (absoluteTouchMode) {
@@ -411,18 +409,9 @@
 #endif
     
     if (![onScreenControls handleTouchDownEvent:touches]) {
-        // We still inform the touch handler even if we're going trigger the
-        // keyboard activation gesture. This is important to ensure the touch
-        // handler has a consistent view of touch events to correctly suppress
-        // activation of one or two finger gestures when a three finger gesture
-        // is triggered.
-        [touchHandler touchesBegan:touches withEvent:event];
-        
-        // In trackpad mode, the touch handler decides what multi-finger gestures do
+        // The touch handler decides what multi-finger gestures do
         // (the 3-finger tap toggles the keyboard by default)
-        if ([[event allTouches] count] == 3 && ![touchHandler isKindOfClass:[RelativeTouchHandler class]]) {
-            [self toggleKeyboard];
-        }
+        [touchHandler touchesBegan:touches withEvent:event];
     }
 }
 

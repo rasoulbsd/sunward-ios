@@ -11,6 +11,7 @@
 #import <objc/runtime.h>
 #import "RelativeTouchHandler.h"
 #import "KeyboardSupport.h"
+#import "AbsoluteTouchHandler.h"
 #import "StreamMenu.h"
 #import "DeviceStatusView.h"
 #import "PictureInPicture.h"
@@ -376,7 +377,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLTrackpadSectionThreeFinger:
             return MLTrackpadSettings.threeFingerDrag ? @"Three-finger swipes are off while three-finger drag is on." : nil;
         case MLTrackpadSectionFourFinger:
-            return @"These swipes are for the touchscreen. iPadOS keeps them to itself on the iPad keyboard's trackpad, so hold Option and swipe with two fingers there. With Option+Shift it does the three-finger swipes.";
+            return @"These swipes are for the screen. iPadOS keeps them to itself on the iPad keyboard's trackpad, so hold Option and swipe with two fingers there. With Option+Shift it does the three-finger swipes.";
         case MLTrackpadSectionKeyboard:
             return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen.";
         default:
@@ -957,7 +958,7 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
 
     // -- Control
     NSMutableArray<MLSettingsRow*>* control = [NSMutableArray array];
-    [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:settings.absoluteTouchMode ? @"Touchscreen" : @"Trackpad" tapped:^{ [weakSelf showTouchModes]; }]];
+    [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:!settings.absoluteTouchMode ? @"Trackpad" : AbsoluteTouchHandler.actsAsMouse ? @"Mouse" : @"Touchscreen" tapped:^{ [weakSelf showTouchModes]; }]];
     [control addObject:[self pageWithTitle:@"Trackpad & Keyboard" symbol:@"hand.draw" value:nil tapped:^{
         [weakSelf.navigationController pushViewController:[[MLTrackpadSettingsViewController alloc] init] animated:YES];
     }]];
@@ -1332,10 +1333,16 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
 
 - (void)showTouchModes {
     TemporarySettings* settings = _settings;
-    [self showChoices:@"Touching the screen" options:@[@"Trackpad", @"Touchscreen"]
-              details:@[@"The whole screen works like a MacBook trackpad, with gestures", @"Touch exactly where you want to click. Pinch to zoom the picture."]
-               footer:nil selected:settings.absoluteTouchMode ? 1 : 0 handler:^(NSInteger choice) {
-        settings.absoluteTouchMode = choice == 1;
+    [self showChoices:@"Touching the screen" options:@[@"Trackpad", @"Touchscreen", @"Mouse"]
+              details:@[@"The whole screen works like a MacBook trackpad, with gestures",
+                        @"Like a Windows tablet: tap, scroll with one finger, pinch to zoom, hold for a right click",
+                        @"The pointer is under your finger. One finger clicks and drags, two fingers scroll. For drawing, selecting text, and apps that ignore touch."]
+               footer:@"Swipes and taps with three or four fingers work in all of them. Choose what they do in Trackpad & Keyboard."
+             selected:!settings.absoluteTouchMode ? 0 : AbsoluteTouchHandler.actsAsMouse ? 2 : 1 handler:^(NSInteger choice) {
+        settings.absoluteTouchMode = choice != 0;
+        if (choice != 0) {
+            AbsoluteTouchHandler.actsAsMouse = choice == 2;
+        }
         [self save];
     }];
 }

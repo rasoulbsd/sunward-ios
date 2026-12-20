@@ -97,6 +97,10 @@ typedef NS_ENUM(NSInteger, MLTrackpadPinchMode) {
 -(id)initWithView:(StreamView*)view;
 // Do what the settings say for a gesture
 -(void)performGesture:(MLTrackpadGesture)gesture;
+// For touchscreen mode, which hands over the touches once they're a gesture:
+// forget the last gesture, and end its momentum
+-(void)beginSequence;
+-(void)stopMomentum;
 
 @end
 

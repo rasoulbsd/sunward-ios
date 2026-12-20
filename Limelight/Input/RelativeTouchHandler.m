@@ -39,6 +39,7 @@ static const CGFloat SWIPE_THRESHOLD = 50.0;
 static const CGFloat PINCH_THRESHOLD = 24.0;
 static const CGFloat SCROLL_THRESHOLD = 8.0;
 static const NSTimeInterval TAP_DRAG_WINDOW = 0.22;
+static const NSTimeInterval TAP_LIFT_WINDOW = 0.25;
 static const NSTimeInterval TWO_FINGER_DOUBLE_TAP_WINDOW = 0.3;
 static const CGFloat MAX_ZOOM = 6.0;
 
@@ -263,6 +264,7 @@ static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
     BOOL isDragging;
     NSTimer* dragTimer;
     NSUInteger peakTouchCount;
+    NSTimeInterval tapLiftTime; // When only one finger of a tap was left, or 0
     TouchMode mode;
 
     // Pointer
@@ -606,21 +608,27 @@ static short clampShort(CGFloat value) {
 
 #pragma mark Touches
 
+- (void)beginSequence {
+    touchMoved = false;
+    peakTouchCount = 0;
+    mode = TouchModeNone;
+    swipeFired = NO;
+    pointerRemainderX = pointerRemainderY = 0;
+    scrollRemainderX = scrollRemainderY = 0;
+    scrollVelocityX = scrollVelocityY = 0;
+}
+
 - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {
     [self stopMomentum];
+    tapLiftTime = 0;
 
     NSArray<UITouch*>* active = [self activeTouches:event];
     NSUInteger count = active.count;
     BOOL newSequence = (count == [touches count]);
 
     if (newSequence) {
-        touchMoved = false;
+        [self beginSequence];
         peakTouchCount = count;
-        mode = TouchModeNone;
-        swipeFired = NO;
-        pointerRemainderX = pointerRemainderY = 0;
-        scrollRemainderX = scrollRemainderY = 0;
-        scrollVelocityX = scrollVelocityY = 0;
     }
     else {
         // An extra finger means this isn't a 1-finger tap or move anymore
@@ -728,6 +736,10 @@ static short clampShort(CGFloat value) {
         // mark it as such.
         if ([self isConfirmedMove:touchLocation from:originalLocation]) {
             touchMoved = true;
+        }
+        // The finger left over from scrolling now moves the pointer
+        if (momentumTimer != nil && hypot(touchLocation.x - originalLocation.x, touchLocation.y - originalLocation.y) > 20) {
+            [self stopMomentum];
         }
     }
     else if (count == 2 && mode != TouchModeMultiFinger && mode != TouchModeThreeFingerDrag) {
@@ -938,7 +950,8 @@ static short clampShort(CGFloat value) {
                 [self clickButton:BUTTON_LEFT count:1];
             }
         }
-        else if (!touchMoved && mode != TouchModePinch) {
+        else if (!touchMoved && mode != TouchModePinch &&
+                 (tapLiftTime == 0 || CACurrentMediaTime() - tapLiftTime < TAP_LIFT_WINDOW)) {
             [self handleTapWithCount:peakTouchCount];
         }
         tapDragActive = NO;
@@ -958,8 +971,13 @@ static short clampShort(CGFloat value) {
         // callback when finger 1 switches on us.
         UITouch* remainingTouch = [self activeTouches:event].firstObject;
         if (remainingTouch != nil) {
-            touchLocation = [remainingTouch locationInView:view];
+            originalLocation = touchLocation = [remainingTouch locationInView:view];
             lastMoveTimestamp = remainingTouch.timestamp;
+        }
+        // Fingers rarely leave the screen at the very same moment
+        if (mode == TouchModeScroll && MLTrackpadSettings.inertialScrolling &&
+            CACurrentMediaTime() - lastScrollTimestamp < 0.08) {
+            [self startMomentum];
         }
         if (mode == TouchModePinch) {
             [self releaseAppZoomModifier];
@@ -968,9 +986,10 @@ static short clampShort(CGFloat value) {
             mode = TouchModePointer;
         }
 
-        // Mark this touch as moved so we don't send a left mouse click if the user
-        // right clicks without moving their other finger.
-        touchMoved = true;
+        // It's still a tap if the last finger follows right away
+        if (!touchMoved) {
+            tapLiftTime = CACurrentMediaTime();
+        }
     }
 }
 

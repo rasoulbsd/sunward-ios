@@ -13,6 +13,7 @@
 #import "ControllerSupport.h"
 #import "DataManager.h"
 #import "KeyboardSupport.h"
+#import "AbsoluteTouchHandler.h"
 #import "StreamMenu.h"
 #import "../Utility/DisplayOptions.h"
 #if !TARGET_OS_TV
@@ -61,9 +62,8 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     UILabel *_tipLabel;
     UIActivityIndicatorView *_spinner;
     StreamView *_streamView;
-    UIScrollView *_scrollView;
+    BOOL _touchscreen; // Touchscreen instead of trackpad mode
     BOOL _userIsInteracting;
-    CGSize _keyboardSize;
     
 #if !TARGET_OS_TV
     UIScreenEdgePanGestureRecognizer *_exitSwipeRecognizer;
@@ -228,26 +228,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
                                                  name: MLInputActionNotification
                                                object: nil];
 #endif
-
-#if 0
-    // FIXME: This doesn't work reliably on iPad for some reason. Showing and hiding the keyboard
-    // several times in a row will not correctly restore the state of the UIScrollView.
-    [[NSNotificationCenter defaultCenter] addObserver: self
-                                             selector: @selector(keyboardWillShow:)
-                                                 name: UIKeyboardWillShowNotification
-                                               object: nil];
     
-    [[NSNotificationCenter defaultCenter] addObserver: self
-                                             selector: @selector(keyboardWillHide:)
-                                                 name: UIKeyboardWillHideNotification
-                                               object: nil];
-#endif
-    
-    // Only enable scroll and zoom in absolute touch mode
+    _touchscreen = _settings.absoluteTouchMode;
     [self.view addSubview:_streamView];
-    if (_settings.absoluteTouchMode) {
-        [self addScrollView];
-    }
     
     [self.view addSubview:_stageLabel];
     [self.view addSubview:_spinner];
@@ -267,32 +250,6 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     return area;
 }
 
-// Touchscreen mode: put the stream inside a scroll view that zooms it
-- (void)addScrollView {
-    _scrollView = [[UIScrollView alloc] initWithFrame:[self streamArea]];
-#if !TARGET_OS_TV
-    [_scrollView.panGestureRecognizer setMinimumNumberOfTouches:2];
-#endif
-    [_scrollView setShowsHorizontalScrollIndicator:NO];
-    [_scrollView setShowsVerticalScrollIndicator:NO];
-    [_scrollView setDelegate:self];
-    [_scrollView setMaximumZoomScale:10.0f];
-    
-    [self.view insertSubview:_scrollView belowSubview:_streamView];
-    _streamView.transform = CGAffineTransformIdentity;
-    _streamView.frame = _scrollView.bounds;
-    [_scrollView addSubview:_streamView];
-    _scrollView.contentSize = _scrollView.bounds.size;
-}
-
-- (void)removeScrollView {
-    [_scrollView setZoomScale:1.0f animated:NO];
-    [self.view insertSubview:_streamView belowSubview:_scrollView];
-    [_scrollView removeFromSuperview];
-    _scrollView = nil;
-    [self.view setNeedsLayout];
-}
-
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
 
@@ -301,25 +258,14 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     // filling it. The StreamView will adapt the video and on-screen controls.
     CGRect bounds = self.view.bounds;
     CGRect area = [self streamArea];
-    if (_scrollView != nil) {
-        if (!CGRectEqualToRect(_scrollView.frame, area)) {
-            [_scrollView setZoomScale:1.0f animated:NO];
-            _scrollView.frame = area;
-            _streamView.frame = _scrollView.bounds;
-            _scrollView.contentSize = area.size;
-        }
-    }
-    else {
-        // Trackpad mode can zoom the stream with a transform, so lay it out with
-        // bounds and center (frame is undefined for transformed views) and drop
-        // the zoom if our size changes.
-        CGRect localBounds = CGRectMake(0, 0, area.size.width, area.size.height);
-        CGPoint center = CGPointMake(CGRectGetMidX(area), CGRectGetMidY(area));
-        if (!CGRectEqualToRect(_streamView.bounds, localBounds) || !CGPointEqualToPoint(_streamView.center, center)) {
-            _streamView.transform = CGAffineTransformIdentity;
-            _streamView.bounds = localBounds;
-            _streamView.center = center;
-        }
+    // Zooming the stream sets a transform, so lay it out with bounds and center
+    // (frame is undefined for transformed views) and drop the zoom if our size changes.
+    CGRect localBounds = CGRectMake(0, 0, area.size.width, area.size.height);
+    CGPoint center = CGPointMake(CGRectGetMidX(area), CGRectGetMidY(area));
+    if (!CGRectEqualToRect(_streamView.bounds, localBounds) || !CGPointEqualToPoint(_streamView.center, center)) {
+        _streamView.transform = CGAffineTransformIdentity;
+        _streamView.bounds = localBounds;
+        _streamView.center = center;
     }
 
     _stageLabel.center = CGPointMake(bounds.size.width / 2, bounds.size.height / 2);
@@ -331,10 +277,6 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 #if !TARGET_OS_TV
     [_statusView refresh];
 #endif
-}
-
-- (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView {
-    return _streamView;
 }
 
 - (void)willMoveToParentViewController:(UIViewController *)parent {
@@ -351,30 +293,6 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         [[NSNotificationCenter defaultCenter] removeObserver:self];
     }
 }
-
-#if 0
-- (void)keyboardWillShow:(NSNotification *)notification {
-    _keyboardSize = [[[notification userInfo] objectForKey:UIKeyboardFrameBeginUserInfoKey] CGRectValue].size;
-
-    [UIView animateWithDuration:0.3 animations:^{
-        CGRect frame = self->_scrollView.frame;
-        frame.size.height -= self->_keyboardSize.height;
-        self->_scrollView.frame = frame;
-    }];
-}
-
--(void)keyboardWillHide:(NSNotification *)notification {
-    // NOTE: UIKeyboardFrameEndUserInfoKey returns a different keyboard size
-    // than UIKeyboardFrameBeginUserInfoKey, so it's unsuitable for use here
-    // to undo the changes made by keyboardWillShow.
-    
-    [UIView animateWithDuration:0.3 animations:^{
-        CGRect frame = self->_scrollView.frame;
-        frame.size.height += self->_keyboardSize.height;
-        self->_scrollView.frame = frame;
-    }];
-}
-#endif
 
 - (void)setStatsOverlayVisible:(BOOL)visible {
     if (visible && _statsUpdateTimer == nil) {
@@ -1035,7 +953,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
             [KeyboardSupport setInputCaptured:!captured];
         }]];
     }
-    BOOL touchscreen = _scrollView != nil;
+    BOOL touchscreen = _touchscreen;
     [items addObject:[MLStreamMenuItem itemWithTitle:touchscreen ? @"Use trackpad" : @"Use touch" symbol:touchscreen ? @"hand.draw" : @"hand.tap" handler:^{
         [weakSelf toggleTouchMode];
     }]];
@@ -1084,7 +1002,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     [items addObject:[MLStreamMenuItem itemWithTitle:@"Screenshot" symbol:@"camera.viewfinder" handler:^{
         [KeyboardSupport tapKey:0x53 ctrl:NO alt:NO shift:YES win:YES];
     }]];
-    if (_scrollView != nil ? _scrollView.zoomScale > 1.0 : !CGAffineTransformIsIdentity(_streamView.transform)) {
+    if (!CGAffineTransformIsIdentity(_streamView.transform)) {
         [items addObject:[MLStreamMenuItem itemWithTitle:@"Reset zoom" symbol:@"arrow.down.right.and.arrow.up.left" handler:^{
             [weakSelf resetZoom];
         }]];
@@ -1101,12 +1019,14 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 - (void)toggleTouchMode {
     DataManager* dataMan = [[DataManager alloc] init];
     TemporarySettings* settings = [dataMan getSettings];
-    settings.absoluteTouchMode = _scrollView == nil;
+    settings.absoluteTouchMode = !_touchscreen;
     [dataMan saveSettings:settings];
     [self applyLiveSettings];
     
     if (settings.absoluteTouchMode) {
-        [self showInputHint:@"Touchscreen · Touch where you want to click, pinch to zoom" symbol:@"hand.tap"];
+        [self showInputHint:AbsoluteTouchHandler.actsAsMouse ?
+            @"Touchscreen · One finger clicks and drags, two fingers scroll" :
+            @"Touchscreen · Scroll with one finger, pinch to zoom" symbol:@"hand.tap"];
     }
     else {
         [self showInputHint:@"Trackpad · The whole screen moves the pointer" symbol:@"hand.draw"];
@@ -1117,17 +1037,10 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 - (void)applyLiveSettings {
     TemporarySettings* settings = [[[DataManager alloc] init] getSettings];
     
-    if (settings.absoluteTouchMode != (_scrollView != nil)) {
+    if (settings.absoluteTouchMode != _touchscreen) {
         // Nothing may stay pressed on the host when the touch handling changes
         [KeyboardSupport releaseAllKeys];
-        if (settings.absoluteTouchMode) {
-            [self addScrollView];
-        }
-        else {
-            [self removeScrollView];
-        }
-        // Moving the view ends its keyboard focus
-        [_streamView becomeFirstResponder];
+        _touchscreen = settings.absoluteTouchMode;
     }
     [_streamView setAbsoluteTouchMode:settings.absoluteTouchMode onscreenControls:[settings.onscreenControls integerValue]];
     if (_streamView.videoScalingMode != (int)settings.videoScalingMode) {
@@ -1242,14 +1155,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 }
 
 - (void)resetZoom {
-    if (_scrollView != nil) {
-        [_scrollView setZoomScale:1.0 animated:YES];
-    }
-    else {
-        [UIView animateWithDuration:0.25 animations:^{
-            self->_streamView.transform = CGAffineTransformIdentity;
-        }];
-    }
+    [UIView animateWithDuration:0.25 animations:^{
+        self->_streamView.transform = CGAffineTransformIdentity;
+    }];
 }
 
 - (void)showInputHint:(NSString*)text symbol:(NSString*)symbol {
