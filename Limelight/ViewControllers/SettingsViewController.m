@@ -608,7 +608,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLTrackpadSectionPointer:
             return @"One finger moves the pointer. Tap to click, touch and hold to drag. Two fingers scroll.";
         case MLTrackpadSectionPinch:
-            return @"Pinch to zoom, then move both fingers to pan. Double-tap with two fingers to reset.";
+            return @"Pinch to zoom, and keep both fingers down to move the picture. Double-tap with two fingers to reset. On the iPad keyboard's trackpad, pinch, then move the picture with two fingers.";
         case MLTrackpadSectionThreeFinger:
             return MLTrackpadSettings.threeFingerDrag ? @"Three-finger swipes are off while three-finger drag is on." : nil;
         case MLTrackpadSectionFourFinger:

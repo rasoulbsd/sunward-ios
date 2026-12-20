@@ -97,6 +97,11 @@ typedef NS_ENUM(NSInteger, MLTrackpadPinchMode) {
 -(id)initWithView:(StreamView*)view;
 // Do what the settings say for a gesture
 -(void)performGesture:(MLTrackpadGesture)gesture;
+// Zoom the picture itself, and move it while it's zoomed. Returns the part of the
+// movement that went past the picture's edge.
+-(BOOL)isZoomed;
+-(void)zoomBy:(CGFloat)factor;
+-(CGPoint)panBy:(CGPoint)delta;
 // For touchscreen mode, which hands over the touches once they're a gesture:
 // forget the last gesture, and end its momentum
 -(void)beginSequence;

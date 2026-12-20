@@ -44,7 +44,8 @@
     UIPinchGestureRecognizer* trackpadPinchRecognizer;
     // A two-finger swipe with Option held, and whether it already did its action
     BOOL optionSwipe, optionSwipeDone;
-    RelativeTouchHandler* optionSwipeHandler;
+    // Does the actions, and zooms the picture, for a hardware trackpad
+    RelativeTouchHandler* trackpadHandler;
 #endif
     
     NSDictionary<NSString *, NSNumber *> *dictCodes;
@@ -77,7 +78,8 @@
 #else
     onScreenControls = [[OnScreenControls alloc] initWithView:self controllerSup:controllerSupport streamConfig:streamConfig];
     
-    // Pinches on a hardware trackpad zoom the app on the host, like on a laptop
+    // Pinches on a hardware trackpad zoom the picture or the app on the host
+    trackpadHandler = [[RelativeTouchHandler alloc] initWithView:self];
     trackpadPinchRecognizer = [[UIPinchGestureRecognizer alloc] initWithTarget:self action:@selector(trackpadPinched:)];
     trackpadPinchRecognizer.allowedTouchTypes = @[@(UITouchTypeIndirectPointer)];
     [self addGestureRecognizer:trackpadPinchRecognizer];
@@ -775,6 +777,13 @@
     if (![KeyboardSupport inputCaptured] || MLTrackpadSettings.pinchMode == MLTrackpadPinchOff) {
         return;
     }
+    if (MLTrackpadSettings.pinchMode == MLTrackpadPinchZoomStream) {
+        if (gesture.state == UIGestureRecognizerStateBegan || gesture.state == UIGestureRecognizerStateChanged) {
+            [trackpadHandler zoomBy:gesture.scale];
+            gesture.scale = 1.0;
+        }
+        return;
+    }
     // One zoom step for each 12% of pinch
     if (gesture.state == UIGestureRecognizerStateChanged &&
         (gesture.scale > 1.12 || gesture.scale < 1.0 / 1.12)) {
@@ -818,10 +827,7 @@
             (three ? MLTrackpadGestureThreeFingerSwipeDown : MLTrackpadGestureFourFingerSwipeDown);
     }
     [KeyboardSupport releaseModifiers];
-    if (optionSwipeHandler == nil) {
-        optionSwipeHandler = [[RelativeTouchHandler alloc] initWithView:self];
-    }
-    [optionSwipeHandler performGesture:swipe];
+    [trackpadHandler performGesture:swipe];
     return YES;
 }
 
@@ -847,6 +853,22 @@
             // Ignore recognition failure and other states
             lastScrollTranslation = CGPointMake(0, 0);
             return;
+    }
+    
+    // A zoomed picture moves first. Past its edge, the host scrolls as usual.
+    if ([trackpadHandler isZoomed]) {
+        CGPoint translation = [gesture translationInView:self.superview];
+        CGPoint rest = [trackpadHandler panBy:CGPointMake(translation.x - lastScrollTranslation.x, translation.y - lastScrollTranslation.y)];
+        lastScrollTranslation = translation;
+        short restY = (rest.y / self.bounds.size.height) * 120 * 20;
+        short restX = (rest.x / self.bounds.size.width) * 120 * 20;
+        if (restY != 0) {
+            LiSendHighResScrollEvent(restY);
+        }
+        if (restX != 0) {
+            LiSendHighResHScrollEvent(-restX);
+        }
+        return;
     }
     
     CGPoint currentScrollTranslation = [gesture translationInView:self];

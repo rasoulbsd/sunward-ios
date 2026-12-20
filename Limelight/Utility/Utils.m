@@ -145,6 +145,52 @@
     }
 }
 
+#if !TARGET_OS_TV
+// With Display Zoom on More Space, iPadOS draws a larger picture than the display has
+// pixels (2852x2006 on a 2360x1640 one) and reports that size. Hosts only offer sizes of
+// real displays, so find the one this is.
++ (CGSize) panelSizeForReportedSize:(CGSize)reported {
+    static const CGSize panels[] = {
+        { 2048, 1536 }, { 2160, 1620 }, { 2224, 1668 }, { 2266, 1488 }, { 2360, 1640 },
+        { 2388, 1668 }, { 2420, 1668 }, { 2732, 2048 }, { 2752, 2064 },
+    };
+    const int count = sizeof(panels) / sizeof(panels[0]);
+    NSString* const panelKey = @"ml.display.panel";
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+
+    for (int i = 0; i < count; i++) {
+        if (CGSizeEqualToSize(panels[i], reported)) {
+            // The display as it is. Remember it for when it's zoomed.
+            [defaults setObject:NSStringFromCGSize(reported) forKey:panelKey];
+            return reported;
+        }
+    }
+
+    CGSize known = CGSizeFromString([defaults stringForKey:panelKey] ?: @"");
+    if (CGSizeEqualToSize(known, CGSizeZero) && CGSizeEqualToSize(reported, CGSizeMake(2852, 2006))) {
+        // An 11-inch iPad Air, whose shape is also close to that of other iPads
+        return CGSizeMake(2360, 1640);
+    }
+    CGSize best = reported;
+    CGFloat bestDifference = 0.025;
+    for (int i = 0; i < count; i++) {
+        CGFloat area = (reported.width * reported.height) / (panels[i].width * panels[i].height);
+        CGFloat difference = fabs((reported.width / reported.height) / (panels[i].width / panels[i].height) - 1.0);
+        if (area < 1.25 || area > 1.6 || difference > 0.025) {
+            continue;
+        }
+        if (CGSizeEqualToSize(panels[i], known)) {
+            return known;
+        }
+        if (difference < bestDifference) {
+            bestDifference = difference;
+            best = panels[i];
+        }
+    }
+    return best;
+}
+#endif
+
 + (CGSize) getDisplayResolutionForWindow:(UIWindow*)window safeArea:(BOOL)safeArea {
     if (window == nil) {
         // The caller may not be in a window yet, so use the first one we can find
@@ -182,6 +228,11 @@
     CGFloat nativeScale = screen.nativeScale > 0 ? screen.nativeScale : screen.scale;
     NSInteger pixelWidth = MAX(256L, lround(width * nativeScale) & ~1L);
     NSInteger pixelHeight = MAX(256L, lround(bounds.size.height * nativeScale) & ~1L);
+#if !TARGET_OS_TV
+    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        return [self panelSizeForReportedSize:CGSizeMake(pixelWidth, pixelHeight)];
+    }
+#endif
     return CGSizeMake(pixelWidth, pixelHeight);
 }
 

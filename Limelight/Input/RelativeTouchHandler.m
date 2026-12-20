@@ -200,9 +200,7 @@ static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
 
 + (MLTrackpadPinchMode)pinchMode {
     id value = [[self defaults] objectForKey:kPinchModeKey];
-    // An iPad's screen is big enough for the whole picture, so pinches are for the app on the PC
-    BOOL iPad = [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad;
-    NSInteger mode = value != nil ? [value integerValue] : iPad ? MLTrackpadPinchZoomApp : MLTrackpadPinchZoomStream;
+    NSInteger mode = value != nil ? [value integerValue] : MLTrackpadPinchZoomStream;
     if (mode < MLTrackpadPinchZoomStream || mode > MLTrackpadPinchOff) {
         mode = MLTrackpadPinchZoomStream;
     }
@@ -215,7 +213,7 @@ static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
 
 + (NSString*)nameForPinchMode:(MLTrackpadPinchMode)mode {
     switch (mode) {
-        case MLTrackpadPinchZoomStream: return @"Zoom the stream";
+        case MLTrackpadPinchZoomStream: return @"Zoom the picture";
         case MLTrackpadPinchZoomApp: return @"Zoom the PC app (Ctrl+wheel)";
         case MLTrackpadPinchOff: return @"Off";
     }
@@ -457,6 +455,21 @@ static short clampShort(CGFloat value) {
     else {
         view.transform = transform;
     }
+}
+
+- (void)zoomBy:(CGFloat)factor {
+    CGAffineTransform transform = view.transform;
+    CGFloat scale = MAX(1.0, MIN(MAX_ZOOM, transform.a * factor));
+    // Keep what's in the middle of the screen there
+    CGFloat change = scale / transform.a;
+    [self setZoomScale:scale translation:CGPointMake(transform.tx * change, transform.ty * change) animated:NO];
+}
+
+- (CGPoint)panBy:(CGPoint)delta {
+    CGAffineTransform before = view.transform;
+    [self setZoomScale:before.a translation:CGPointMake(before.tx + delta.x, before.ty + delta.y) animated:NO];
+    CGAffineTransform after = view.transform;
+    return CGPointMake(delta.x - (after.tx - before.tx), delta.y - (after.ty - before.ty));
 }
 
 - (void)performAction:(MLTrackpadAction)action {
