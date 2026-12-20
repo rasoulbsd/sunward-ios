@@ -1315,6 +1315,12 @@ static NSMutableSet* hostList;
     // Check for a pending shortcut action when appearing
     [self handlePendingShortcutAction];
     
+#if !TARGET_OS_TV
+    if (self.presentedViewController == nil && self.navigationController.topViewController == self && [SettingsViewController shouldOfferSetup]) {
+        [self presentViewController:[SettingsViewController setupGuide] animated:YES completion:nil];
+    }
+#endif
+    
     [[NSNotificationCenter defaultCenter] addObserver: self
                                              selector: @selector(handleReturnToForeground)
                                                  name: UIApplicationDidBecomeActiveNotification

@@ -10,13 +10,13 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Touchscreen mode. One and two fingers are real touches on the host, so they tap, scroll
-// and zoom there like on a Windows tablet. Three and four do what the settings say.
+// Touchscreen mode. One finger clicks and drags, two scroll and zoom, and three and four
+// do what the settings say.
 @interface AbsoluteTouchHandler : UIResponder
 
-// One finger is the left mouse button instead and two fingers scroll, for apps that don't
-// know touches. Hosts without touch support always work like this.
-@property (class, nonatomic) BOOL actsAsMouse;
+// Like a Windows tablet instead: one and two fingers are real touches on the host, so one
+// finger scrolls there. Needs a host with touch support.
+@property (class, nonatomic) BOOL oneFingerScroll;
 
 -(id)initWithView:(StreamView*)view;
 

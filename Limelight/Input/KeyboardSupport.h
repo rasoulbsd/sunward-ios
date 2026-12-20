@@ -65,8 +65,9 @@ extern NSString* const MLInputQuitRequestedNotification;
 extern NSString* const MLInputActionNotification;
 
 typedef NS_ENUM(NSInteger, MLInputAction) {
-    // Ctrl+Option+Shift with S, V or M, as in Moonlight for PC
+    // Ctrl+Option+Shift with S, V, M or H, mostly as in Moonlight for PC
     MLInputActionStatistics,
     MLInputActionTypeClipboard,
     MLInputActionTouchMode,
+    MLInputActionLeave,
 };

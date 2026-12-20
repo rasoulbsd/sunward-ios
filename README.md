@@ -6,7 +6,9 @@ Sunward is a client for iPhone and iPad that connects to a [Sunshine](https://gi
 
 - Dark interface built for iPhone, iPad and foldable displays
 - MacBook-style trackpad mode: tap and two-finger click, scrolling with momentum, pinch to zoom, three- and four-finger swipes, all configurable in Settings → Trackpad & Keyboard
-- Touchscreen mode with real multi-touch on the PC: scroll with one finger, pinch to zoom, hold for a right click, and three- and four-finger gestures
+- Touchscreen mode: tap to click, scroll with two fingers, pinch to zoom, hold for a right click, and three- and four-finger gestures
+- Tablet mode with real touches on the PC, where one finger scrolls
+- A setup page that asks for permissions and shows what's left to turn on
 - iPad with Magic Keyboard: the mouse and keyboard stay locked into the stream
   - Ctrl+Option+Shift+Z releases them to the iPad and captures them again
   - Cmd+Option+Q (or Ctrl+Option+Shift+Q) ends the stream

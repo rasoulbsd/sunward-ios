@@ -50,6 +50,8 @@ static NSMutableDictionary<NSNumber*, NSDate*>* sPulsed;
 static NSMutableSet<NSNumber*>* sSwallowUp;
 // When Cmd went down, until anything else is pressed with it
 static NSDate* sCmdAloneSince;
+// The same for Globe, which is Escape on its own
+static NSDate* sGlobeAloneSince;
 // When each key last went down, by its UIKeyboardHIDUsage
 static NSMutableDictionary<NSNumber*, NSDate*>* sDownAt;
 // The key each held Command or Control key was taken for
@@ -237,6 +239,7 @@ static void MLReleaseCmd(void) {
 
 + (void)noteOtherInput {
     sCmdAloneSince = nil;
+    sGlobeAloneSince = nil;
 }
 
 + (void)releaseModifiers {
@@ -262,7 +265,7 @@ static void MLReleaseCmd(void) {
 
 + (void)releaseAllKeys {
     MLEnsureState();
-    sCmdAloneSince = nil;
+    [self noteOtherInput];
     for (NSNumber* vk in [sHostDown allObjects]) {
         LiSendKeyboardEvent(0x8000 | [vk shortValue], KEY_ACTION_UP, 0);
     }
@@ -409,6 +412,10 @@ static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModi
         MLUnswapCommandControl(&usage, &flags);
     }
     NSNumber* usageKey = @(usage);
+    const UIKeyboardHIDUsage globe = (UIKeyboardHIDUsage)669;
+    if (down && usage != globe) {
+        sGlobeAloneSince = nil;
+    }
     if (down) {
         sDownAt[usageKey] = [NSDate date];
         if (usage != UIKeyboardHIDUsageKeyboardLeftGUI && usage != UIKeyboardHIDUsageKeyboardRightGUI) {
@@ -436,7 +443,8 @@ static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModi
     if (down && sStreaming && held == hyper) {
         NSNumber* action = usage == UIKeyboardHIDUsageKeyboardS ? @(MLInputActionStatistics) :
             usage == UIKeyboardHIDUsageKeyboardV ? @(MLInputActionTypeClipboard) :
-            usage == UIKeyboardHIDUsageKeyboardM ? @(MLInputActionTouchMode) : nil;
+            usage == UIKeyboardHIDUsageKeyboardM ? @(MLInputActionTouchMode) :
+            usage == UIKeyboardHIDUsageKeyboardH ? @(MLInputActionLeave) : nil;
         if (action != nil) {
             [sConsumed addObject:usageKey];
             // The keys of the combination must not mix with what the action does
@@ -459,6 +467,21 @@ static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModi
     short vk = [self vkForUsage:usage extended:&extended];
     if (vk == 0) {
         return NO;
+    }
+    
+    // Globe is Escape for keyboards without one, but Globe+H and the like are iPadOS's:
+    // only send it once it's let go with nothing else pressed
+    if (usage == globe && held == 0) {
+        if (down) {
+            sGlobeAloneSince = [NSDate date];
+        }
+        else {
+            if (sGlobeAloneSince != nil && -[sGlobeAloneSince timeIntervalSinceNow] < 0.5) {
+                MLTapKey(vk, 0);
+            }
+            sGlobeAloneSince = nil;
+        }
+        return YES;
     }
 
     if (![self macShortcuts]) {
@@ -695,7 +718,7 @@ static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModi
         @[UIKeyInputEscape, @(cmd | UIKeyModifierAlternate)],
         @[@".", @(cmd)], @[@"/", @(cmd)],
         @[@"z", @(hyper)], @[@"q", @(hyper)], @[@"q", @(cmd | UIKeyModifierAlternate)], @[@"q", @(UIKeyModifierControl | UIKeyModifierAlternate)],
-        @[@"s", @(hyper)], @[@"v", @(hyper)], @[@"m", @(hyper)],
+        @[@"s", @(hyper)], @[@"v", @(hyper)], @[@"m", @(hyper)], @[@"h", @(hyper)],
     ];
     NSMutableArray<UIKeyCommand*>* commands = [NSMutableArray arrayWithCapacity:specs.count];
     for (NSArray* spec in specs) {

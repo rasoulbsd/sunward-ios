@@ -63,6 +63,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     UIActivityIndicatorView *_spinner;
     StreamView *_streamView;
     BOOL _touchscreen; // Touchscreen instead of trackpad mode
+    BOOL _captureOnReturn; // The mouse and keyboard were freed to leave for another app
     BOOL _userIsInteracting;
     
 #if !TARGET_OS_TV
@@ -492,6 +493,10 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     if (self.presentedViewController == nil) {
         [_streamView becomeFirstResponder];
     }
+    if (_captureOnReturn) {
+        _captureOnReturn = NO;
+        [KeyboardSupport setInputCaptured:YES];
+    }
     [self setNeedsUpdateOfPrefersPointerLocked];
 }
 
@@ -518,6 +523,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
             break;
         case MLInputActionTypeClipboard:
             [self typeClipboard];
+            break;
+        case MLInputActionLeave:
+            [self leaveForDevice];
             break;
     }
 }
@@ -562,7 +570,7 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         
 #if !TARGET_OS_TV
         if ([self hasHardwareInput]) {
-            [self showInputHint:@"⌃⌥⇧Z releases the mouse and keyboard · ⌘⌥Q ends the stream"
+            [self showInputHint:@"Globe+H goes to the iPad · ⌃⌥⇧Z frees the mouse and keyboard · ⌘⌥Q ends the stream"
                          symbol:@"keyboard"];
             
             __weak typeof(self) weakSelf = self;
@@ -907,14 +915,67 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
 
 - (void)showLockHint {
     if ([self canLockDevice]) {
-        [self showInputHint:@"iPad not locked · Triple-click the top button to lock it to this stream"
+        [self showInputHint:@"iPad not locked · The round menu explains how to lock it to this stream"
                      symbol:@"lock.open.fill" duration:6];
     }
 }
 
+// Apps can't lock or unlock the iPad themselves, so say exactly what to press
+- (void)showLockSteps {
+    if (self.presentedViewController != nil) {
+        return;
+    }
+    BOOL locked = UIAccessibilityIsGuidedAccessEnabled();
+    NSString* message = locked ?
+        @"1. Press the iPad's top button three times quickly.\n2. Enter your passcode, or use Face ID or Touch ID.\n3. Tap End in the top corner.\n\nApple only allows this with the button, not from an app." :
+        @"1. Press the iPad's top button three times quickly.\n2. Tap Start if it asks.\n\nOr tell Siri: \"Turn on Guided Access\".\n\nTo unlock, press the button three times again, enter your passcode and tap End.";
+    UIAlertController* alert = [UIAlertController alertControllerWithTitle:locked ? @"Unlock the iPad" : @"Lock the iPad to Sunward"
+                                                                   message:message preferredStyle:UIAlertControllerStyleAlert];
+    // The mouse and keyboard have to work here while it's open
+    BOOL wasCaptured = [KeyboardSupport inputCaptured];
+    [KeyboardSupport setInputCaptured:NO];
+    __weak typeof(self) weakSelf = self;
+    void (^closed)(void) = ^{
+        [KeyboardSupport setInputCaptured:wasCaptured];
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf != nil) {
+            [strongSelf->_streamView becomeFirstResponder];
+        }
+    };
+    if (!locked) {
+        [alert addAction:[UIAlertAction actionWithTitle:@"Nothing happens?" style:UIAlertActionStyleDefault handler:^(UIAlertAction* action) {
+            MLSettingsNavigationController* guide = [SettingsViewController lockGuide];
+            guide.closed = closed;
+            [weakSelf presentViewController:guide animated:YES completion:nil];
+        }]];
+    }
+    UIAlertAction* done = [UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:^(UIAlertAction* action) {
+        closed();
+    }];
+    [alert addAction:done];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+// An app can't open the Home Screen, but it can get out of the way: with the mouse and
+// keyboard freed, one swipe leaves the stream. They're captured again on return.
+- (void)leaveForDevice {
+    if (UIAccessibilityIsGuidedAccessEnabled()) {
+        [self showLockSteps];
+        return;
+    }
+    if ([KeyboardSupport inputCaptured]) {
+        _captureOnReturn = YES;
+        [KeyboardSupport setInputCaptured:NO];
+    }
+    NSString* back = KeyboardSupport.commandControlSwapped ? @"Control+Tab" : @"Cmd+Tab";
+    [self showInputHint:[self hasHardwareInput] ?
+        [NSString stringWithFormat:@"Swipe up or press Globe+H to leave · %@ brings you back", back] :
+        @"Swipe up to leave · Open Sunward again to come back" symbol:@"arrow.up.forward.app" duration:8];
+}
+
 - (void)guidedAccessChanged:(NSNotification *)notification {
     if (UIAccessibilityIsGuidedAccessEnabled()) {
-        [self showInputHint:@"iPad locked to this stream · Triple-click the top button to unlock" symbol:@"lock.fill"];
+        [self showInputHint:@"iPad locked · To unlock: top button three times, passcode, then End" symbol:@"lock.fill" duration:8];
     }
     else {
         [self showInputHint:@"iPad unlocked" symbol:@"lock.open.fill"];
@@ -966,9 +1027,13 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     [items addObject:[MLStreamMenuItem itemWithTitle:@"Status" symbol:@"battery.75percent" handler:^{
         [weakSelf nextStatusMode];
     }]];
-    if ([self canLockDevice]) {
-        [items addObject:[MLStreamMenuItem itemWithTitle:@"Lock iPad" symbol:@"lock" handler:^{
-            [weakSelf showLockHint];
+    if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        BOOL locked = UIAccessibilityIsGuidedAccessEnabled();
+        [items addObject:[MLStreamMenuItem itemWithTitle:@"Go to iPad" symbol:@"arrow.up.forward.app" handler:^{
+            [weakSelf leaveForDevice];
+        }]];
+        [items addObject:[MLStreamMenuItem itemWithTitle:locked ? @"Unlock iPad" : @"Lock iPad" symbol:locked ? @"lock.open" : @"lock" handler:^{
+            [weakSelf showLockSteps];
         }]];
     }
     if (_streamMan.renderer.pictureInPicture != nil && [MLPictureInPicture supported]) {
@@ -1024,9 +1089,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     [self applyLiveSettings];
     
     if (settings.absoluteTouchMode) {
-        [self showInputHint:AbsoluteTouchHandler.actsAsMouse ?
-            @"Touchscreen · One finger clicks and drags, two fingers scroll" :
-            @"Touchscreen · Scroll with one finger, pinch to zoom" symbol:@"hand.tap"];
+        [self showInputHint:AbsoluteTouchHandler.oneFingerScroll ?
+            @"Touchscreen · Scroll with one finger, pinch to zoom" :
+            @"Touchscreen · Tap to click, scroll with two fingers" symbol:@"hand.tap"];
     }
     else {
         [self showInputHint:@"Trackpad · The whole screen moves the pointer" symbol:@"hand.draw"];

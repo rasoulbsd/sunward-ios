@@ -26,7 +26,7 @@
 // How long to wait for a second finger before the first one presses the mouse button
 #define PRESS_DELAY 0.080f
 
-static NSString* const kMouseKey = @"ml.touch.mouse";
+static NSString* const kOneFingerScrollKey = @"ml.touch.oneFingerScroll";
 
 @implementation AbsoluteTouchHandler {
     StreamView* view;
@@ -50,12 +50,12 @@ static NSString* const kMouseKey = @"ml.touch.mouse";
     CGPoint lastTouchUpLocation;
 }
 
-+ (BOOL)actsAsMouse {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:kMouseKey];
++ (BOOL)oneFingerScroll {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:kOneFingerScrollKey];
 }
 
-+ (void)setActsAsMouse:(BOOL)mouse {
-    [[NSUserDefaults standardUserDefaults] setBool:mouse forKey:kMouseKey];
++ (void)setOneFingerScroll:(BOOL)oneFingerScroll {
+    [[NSUserDefaults standardUserDefaults] setBool:oneFingerScroll forKey:kOneFingerScrollKey];
 }
 
 - (id)initWithView:(StreamView*)view {
@@ -204,7 +204,7 @@ static NSString* const kMouseKey = @"ml.touch.mouse";
         [self cancelRealTouches];
         inGesture = NO;
         [gestures stopMomentum];
-        realTouches = ![AbsoluteTouchHandler actsAsMouse] && (LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS) != 0;
+        realTouches = [AbsoluteTouchHandler oneFingerScroll] && (LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS) != 0;
     }
     
     if (!inGesture && count >= (realTouches ? 3 : 2)) {

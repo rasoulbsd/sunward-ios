@@ -56,6 +56,12 @@ demo = r"""
     else if ([mode isEqualToString:@"settings"]) {
         [self showSettings];
     }
+    else if ([mode isEqualToString:@"setup"]) {
+        [self presentViewController:[SettingsViewController setupGuide] animated:NO completion:nil];
+    }
+    else if ([mode isEqualToString:@"lock"]) {
+        [self presentViewController:[SettingsViewController lockGuide] animated:NO completion:nil];
+    }
     else if ([mode isEqualToString:@"menu"]) {
         NSArray* rows = @[@[@"Keyboard", @"keyboard"], @[@"Trackpad", @"hand.draw"], @[@"Settings", @"gearshape"], @[@"Statistics", @"chart.bar"], @[@"Release mouse", @"lock.open"], @[@"Disconnect", @"xmark.circle"]];
         MLStreamMenu* menu = [[MLStreamMenu alloc] initWithItems:^NSArray<MLStreamMenuItem*>*{

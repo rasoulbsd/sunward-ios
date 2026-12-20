@@ -23,6 +23,7 @@
 
 #import <VideoToolbox/VideoToolbox.h>
 #import <AVFoundation/AVFoundation.h>
+@import Network;
 
 #pragma mark - Trackpad gesture settings
 
@@ -93,36 +94,67 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
 
 @end
 
-// Explains Guided Access, the only thing that stops iPadOS from acting on its own
-// shortcuts and trackpad swipes during a stream
-@interface MLLockGuideViewController : UITableViewController
+// Numbered steps for things only the user can do
+@interface MLGuideViewController : UITableViewController
+// Each section has "title", "rows" and "footer"
+- (instancetype)initWithTitle:(NSString*)title sections:(NSArray<NSDictionary*>*)sections;
+// Guided Access, the only thing that stops iPadOS from acting on its own shortcuts and
+// trackpad swipes during a stream
++ (instancetype)lockGuide;
+// Going to another app and back
++ (instancetype)leaveGuide;
 @end
 
-@implementation MLLockGuideViewController {
+@implementation MLGuideViewController {
     NSArray<NSDictionary*>* _sections;
 }
 
-- (instancetype)init {
+- (instancetype)initWithTitle:(NSString*)title sections:(NSArray<NSDictionary*>*)sections {
     self = [super initWithStyle:UITableViewStyleInsetGrouped];
-    self.title = @"Full iPad Lock";
-    _sections = @[
+    self.title = title;
+    _sections = sections;
+    return self;
+}
+
++ (instancetype)leaveGuide {
+    return [[self alloc] initWithTitle:@"iPad and PC" sections:@[
+        @{ @"title": @"From the PC to the iPad",
+           @"rows": @[ @"Press Globe+H for the Home Screen.",
+                       @"Or swipe up from the bottom edge. Swipe twice if the first one only shows the bar.",
+                       @"Or press Ctrl+Option+Shift+H, or choose Go to iPad in the round menu. One swipe is then enough." ],
+           @"footer": @"The stream stays connected, the way you set it under \"When you switch apps\"." },
+        @{ @"title": @"Back to the PC",
+           @"rows": @[ @"Press Cmd+Tab and pick Sunward. If you swapped Command and Control on the iPad, press Control+Tab.",
+                       @"Or tap the small window, or the Sunward icon." ],
+           @"footer": @"With the two keys swapped, Control+Tab goes both ways, and Cmd+Tab switches windows on the PC." },
+        @{ @"title": @"If the iPad is locked",
+           @"rows": @[ @"Press the top button three times quickly.",
+                       @"Enter your passcode, or use Face ID or Touch ID.",
+                       @"Tap End in the top corner." ] },
+    ]];
+}
+
++ (instancetype)lockGuide {
+    return [[self alloc] initWithTitle:@"Full iPad Lock" sections:@[
         @{ @"title": @"Set up once",
            @"rows": @[ @"Open the iPad's Settings, then Accessibility, then Guided Access.",
                        @"Turn on Guided Access and set a passcode. You can also turn on Face ID or Touch ID there." ],
            @"footer": @"iPadOS acts on shortcuts like Cmd+Space and on three-finger trackpad swipes before any app sees them. Guided Access turns them off. For desktops and Task View on the PC, hold Option and swipe with two fingers. For Cmd+Tab, also set up \"Cmd+Tab on the PC\" in the settings." },
         @{ @"title": @"Lock",
-           @"rows": @[ @"Start a stream and triple-click the top button (or the Home button).",
-                       @"The first time, keep Touch and Keyboards on under Options, then tap Start." ] },
+           @"rows": @[ @"Start a stream and press the top button (or the Home button) three times quickly.",
+                       @"The first time, keep Touch and Keyboards on under Options, then tap Start." ],
+           @"footer": @"Or tell Siri: \"Turn on Guided Access\"." },
         @{ @"title": @"Unlock",
-           @"rows": @[ @"Triple-click the same button and enter the passcode." ],
-           @"footer": @"Ctrl+Option+Shift+Z frees the pointer but leaves the iPad locked. Only the triple-click ends the lock, because Apple doesn't let apps do it." },
+           @"rows": @[ @"Press the same button three times quickly.",
+                       @"Enter your passcode, or use Face ID or Touch ID.",
+                       @"Tap End in the top corner." ],
+           @"footer": @"Ctrl+Option+Shift+Z frees the pointer but leaves the iPad locked. Only the button ends the lock, because Apple doesn't let apps do it." },
         @{ @"title": @"Lock automatically",
            @"rows": @[ @"In the Shortcuts app, open Automation and add a new one.",
                        @"Choose App, pick Sunward, then Is Opened and Run Immediately.",
                        @"Search for the Guided Access action and choose to start it." ],
-           @"footer": @"Opening Sunward then locks the iPad by itself." },
-    ];
-    return self;
+           @"footer": @"Opening Sunward then locks the iPad by itself, so you always need the button to leave." },
+    ]];
 }
 
 - (void)viewDidLoad {
@@ -167,6 +199,17 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
 
 // How to get Cmd+Tab and Cmd+Space to the PC without locking the iPad
 @interface MLCommandTabViewController : UITableViewController
+@end
+
+typedef NS_ENUM(NSInteger, MLSetupState) {
+    MLSetupStateOpen,    // Not done, or it can't be told
+    MLSetupStateDone,
+    MLSetupStateProblem,
+};
+
+// Everything that needs a permission or a step in iOS, on one page. Asks for what an app
+// can ask for, and shows what's done already.
+@interface MLSetupViewController : UITableViewController
 @end
 
 @implementation MLCommandTabViewController {
@@ -265,6 +308,198 @@ typedef void (^MLChoiceHandler)(NSInteger choice);
     cell.contentConfiguration = content;
     cell.backgroundColor = MLCardColor();
     return cell;
+}
+
+@end
+
+@implementation MLSetupViewController {
+    nw_browser_t _browser;
+    MLSetupState _localNetwork;
+    NSArray<NSDictionary*>* _sections;
+}
+
+- (instancetype)init {
+    self = [super initWithStyle:UITableViewStyleInsetGrouped];
+    self.title = @"Set up Sunward";
+    return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.tableView.backgroundColor = MLBackgroundColor();
+    self.tableView.tintColor = MLAccentColor();
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
+    NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
+    // Back from the iPad's settings, or from a permission question
+    [center addObserver:self selector:@selector(checkAgain) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [center addObserver:self selector:@selector(refresh) name:MLTailnetChangedNotification object:nil];
+    [center addObserver:self selector:@selector(refresh) name:UIAccessibilityGuidedAccessStatusDidChangeNotification object:nil];
+    [self refresh];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self checkAgain];
+}
+
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    [self stopBrowser];
+}
+
+- (void)dealloc {
+    [self stopBrowser];
+}
+
+- (void)done {
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)stopBrowser {
+    if (_browser != nil) {
+        nw_browser_cancel(_browser);
+        _browser = nil;
+    }
+}
+
+// Looking for PCs is what makes iOS ask about the local network. There's no way to read
+// the answer, but the search fails with "policy denied" when it was no.
+- (void)checkAgain {
+    [self stopBrowser];
+    nw_browser_t browser = nw_browser_create(nw_browse_descriptor_create_bonjour_service("_nvstream._tcp", NULL), nw_parameters_create());
+    _browser = browser;
+    nw_browser_set_queue(browser, dispatch_get_main_queue());
+    __weak typeof(self) weakSelf = self;
+    nw_browser_set_state_changed_handler(browser, ^(nw_browser_state_t state, nw_error_t error) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        if (strongSelf == nil || strongSelf->_browser != browser) {
+            return;
+        }
+        const int policyDenied = -65570; // kDNSServiceErr_PolicyDenied
+        if (error != nil && nw_error_get_error_domain(error) == nw_error_domain_dns && nw_error_get_error_code(error) == policyDenied) {
+            strongSelf->_localNetwork = MLSetupStateProblem;
+        }
+        else if (state == nw_browser_state_ready) {
+            strongSelf->_localNetwork = MLSetupStateDone;
+        }
+        else {
+            return;
+        }
+        [strongSelf refresh];
+    });
+    nw_browser_start(browser);
+    [self refresh];
+}
+
+- (NSDictionary*)rowWithTitle:(NSString*)title detail:(NSString*)detail symbol:(NSString*)symbol state:(MLSetupState)state tapped:(void (^)(void))tapped {
+    return @{ @"title": title, @"detail": detail, @"symbol": symbol, @"state": @(state), @"tapped": [tapped copy] };
+}
+
+- (void)refresh {
+    __weak typeof(self) weakSelf = self;
+    void (^openSettings)(void) = ^{
+        [[UIApplication sharedApplication] openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString] options:@{} completionHandler:nil];
+    };
+    void (^push)(UIViewController*) = ^(UIViewController* page) {
+        [weakSelf.navigationController pushViewController:page animated:YES];
+    };
+    BOOL iPad = [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad;
+    
+    NSString* networkDetail = _localNetwork == MLSetupStateProblem ? @"Off, so Sunward can't find your PC. Tap, then turn on Local Network." :
+        _localNetwork == MLSetupStateDone ? @"Sunward can find PCs on your Wi-Fi" : @"To find PCs on your Wi-Fi. Choose Allow when asked.";
+    NSMutableArray* sections = [NSMutableArray array];
+    [sections addObject:@{ @"title": @"Permissions", @"rows": @[
+        [self rowWithTitle:@"Local network" detail:networkDetail symbol:@"wifi" state:_localNetwork tapped:^{
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (strongSelf != nil && strongSelf->_localNetwork == MLSetupStateOpen) {
+                [strongSelf checkAgain];
+            }
+            else {
+                openSettings();
+            }
+        }],
+        [self rowWithTitle:@"Clipboard" detail:@"After you first use \"Type clipboard\", set Paste from Other Apps to Allow here, so it stops asking" symbol:@"doc.on.clipboard" state:MLSetupStateOpen tapped:openSettings],
+    ] }];
+    if (iPad) {
+        BOOL locked = UIAccessibilityIsGuidedAccessEnabled();
+        BOOL swapped = KeyboardSupport.commandControlSwapped;
+        [sections addObject:@{ @"title": @"Keyboard and trackpad", @"rows": @[
+            [self rowWithTitle:@"Cmd+Tab on the PC" detail:swapped ? @"Cmd+Tab and Cmd+Space go to the PC" : @"Swap two keys once, then press Command to check" symbol:@"command" state:swapped ? MLSetupStateDone : MLSetupStateOpen tapped:^{
+                push([[MLCommandTabViewController alloc] init]);
+            }],
+            [self rowWithTitle:@"Between the iPad and the PC" detail:@"The keys for leaving a stream and coming back" symbol:@"arrow.left.arrow.right" state:MLSetupStateOpen tapped:^{
+                push([MLGuideViewController leaveGuide]);
+            }],
+            [self rowWithTitle:@"Full iPad lock" detail:locked ? @"Locked now. Tap to see how to unlock." : @"Optional. Keeps every key and swipe in the stream." symbol:@"lock" state:locked ? MLSetupStateDone : MLSetupStateOpen tapped:^{
+                push([MLGuideViewController lockGuide]);
+            }],
+        ], @"footer": @"Apple doesn't let apps change these, so each page has the steps." }];
+    }
+    BOOL connected = MLTailnet.state == MLTailnetStateConnected;
+    [sections addObject:@{ @"title": @"Away from home", @"rows": @[
+        [self rowWithTitle:@"Tailscale" detail:connected ? @"Connected" : @"Optional. Reach your PC from anywhere." symbol:@"network" state:connected ? MLSetupStateDone : MLSetupStateOpen tapped:^{
+            push([[TailnetViewController alloc] init]);
+        }],
+    ], @"footer": @"You can open this page again from Settings." }];
+    _sections = sections;
+    if (self.isViewLoaded) {
+        [self.tableView reloadData];
+    }
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    return _sections.count;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    return [_sections[section][@"rows"] count];
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+    return _sections[section][@"title"];
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    return _sections[section][@"footer"];
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    UITableViewCell* cell = [tableView dequeueReusableCellWithIdentifier:@"setup"];
+    if (cell == nil) {
+        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"setup"];
+    }
+    NSDictionary* row = _sections[indexPath.section][@"rows"][indexPath.row];
+    UIListContentConfiguration* content = [cell defaultContentConfiguration];
+    content.text = row[@"title"];
+    content.textProperties.color = MLTextColor();
+    content.secondaryText = row[@"detail"];
+    content.secondaryTextProperties.color = MLSecondaryTextColor();
+    content.textToSecondaryTextVerticalPadding = 3;
+    content.image = [UIImage systemImageNamed:row[@"symbol"]];
+    content.imageProperties.tintColor = MLSecondaryTextColor();
+    cell.contentConfiguration = content;
+    cell.backgroundColor = MLCardColor();
+    
+    MLSetupState state = (MLSetupState)[row[@"state"] integerValue];
+    if (state == MLSetupStateOpen) {
+        cell.accessoryView = nil;
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+    }
+    else {
+        BOOL done = state == MLSetupStateDone;
+        UIImageView* icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:done ? @"checkmark.circle.fill" : @"exclamationmark.triangle.fill"]];
+        icon.tintColor = done ? MLAccentColor() : MLErrorColor();
+        icon.isAccessibilityElement = YES;
+        icon.accessibilityLabel = done ? @"Done" : @"Needs attention";
+        cell.accessoryView = icon;
+    }
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    void (^tapped)(void) = _sections[indexPath.section][@"rows"][indexPath.row][@"tapped"];
+    tapped();
 }
 
 @end
@@ -379,7 +614,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLTrackpadSectionFourFinger:
             return @"These swipes are for the screen. iPadOS keeps them to itself on the iPad keyboard's trackpad, so hold Option and swipe with two fingers there. With Option+Shift it does the three-finger swipes.";
         case MLTrackpadSectionKeyboard:
-            return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen.";
+            return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen, and H gets ready to go to the iPad.";
         default:
             return nil;
     }
@@ -617,7 +852,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
     }
     else if (indexPath.section == MLTrackpadSectionKeyboard) {
         if (MLKeyboardRowMacShortcuts + indexPath.row == MLKeyboardRowLock) {
-            [self.navigationController pushViewController:[[MLLockGuideViewController alloc] init] animated:YES];
+            [self.navigationController pushViewController:[MLGuideViewController lockGuide] animated:YES];
         }
     }
     else if (indexPath.section != MLTrackpadSectionPointer) {
@@ -719,6 +954,30 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     self.title = @"Settings";
     _settings = [[[DataManager alloc] init] getSettings];
     return self;
+}
+
++ (MLSettingsNavigationController*)setupGuide {
+    return [[MLSettingsNavigationController alloc] initWithRootViewController:[[MLSetupViewController alloc] init]];
+}
+
++ (BOOL)shouldOfferSetup {
+    NSString* const key = @"ml.setup.offered";
+    NSUserDefaults* defaults = [NSUserDefaults standardUserDefaults];
+    if ([defaults boolForKey:key]) {
+        return NO;
+    }
+    [defaults setBool:YES forKey:key];
+    return YES;
+}
+
++ (MLSettingsNavigationController*)lockGuide {
+    MLGuideViewController* guide = [MLGuideViewController lockGuide];
+    MLSettingsNavigationController* nav = [[MLSettingsNavigationController alloc] initWithRootViewController:guide];
+    __weak typeof(nav) weakNav = nav;
+    guide.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithSystemItem:UIBarButtonSystemItemDone primaryAction:[UIAction actionWithHandler:^(UIAction* action) {
+        [weakNav dismissViewControllerAnimated:YES completion:nil];
+    }]];
+    return nav;
 }
 
 - (instancetype)initForStreamWithChangeHandler:(void (^)(void))changed reconnectHandler:(void (^)(void))reconnect {
@@ -958,13 +1217,16 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
 
     // -- Control
     NSMutableArray<MLSettingsRow*>* control = [NSMutableArray array];
-    [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:!settings.absoluteTouchMode ? @"Trackpad" : AbsoluteTouchHandler.actsAsMouse ? @"Mouse" : @"Touchscreen" tapped:^{ [weakSelf showTouchModes]; }]];
+    [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:!settings.absoluteTouchMode ? @"Trackpad" : AbsoluteTouchHandler.oneFingerScroll ? @"Tablet" : @"Touchscreen" tapped:^{ [weakSelf showTouchModes]; }]];
     [control addObject:[self pageWithTitle:@"Trackpad & Keyboard" symbol:@"hand.draw" value:nil tapped:^{
         [weakSelf.navigationController pushViewController:[[MLTrackpadSettingsViewController alloc] init] animated:YES];
     }]];
     if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        [control addObject:[self pageWithTitle:@"Between the iPad and the PC" symbol:@"arrow.left.arrow.right" value:nil tapped:^{
+            [weakSelf.navigationController pushViewController:[MLGuideViewController leaveGuide] animated:YES];
+        }]];
         [control addObject:[self pageWithTitle:@"Full iPad lock" symbol:@"lock" value:UIAccessibilityIsGuidedAccessEnabled() ? @"On" : nil tapped:^{
-            [weakSelf.navigationController pushViewController:[[MLLockGuideViewController alloc] init] animated:YES];
+            [weakSelf.navigationController pushViewController:[MLGuideViewController lockGuide] animated:YES];
         }]];
         [control addObject:[self pageWithTitle:@"Cmd+Tab on the PC" symbol:@"command" value:KeyboardSupport.commandControlSwapped ? @"On" : nil tapped:^{
             [weakSelf.navigationController pushViewController:[[MLCommandTabViewController alloc] init] animated:YES];
@@ -1018,6 +1280,9 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     
     [sections insertObject:controlSection atIndex:2];
     [sections insertObject:[self sectionWithTitle:@"Connection" footer:nil rows:@[
+        [self pageWithTitle:@"Permissions and setup" symbol:@"checklist" value:nil tapped:^{
+            [weakSelf.navigationController pushViewController:[[MLSetupViewController alloc] init] animated:YES];
+        }],
         [self pageWithTitle:@"Tailscale" symbol:@"network" value:[self tailscaleStatus] tapped:^{ [weakSelf showTailscale]; }],
     ]] atIndex:2];
     NSDictionary* info = [NSBundle mainBundle].infoDictionary;
@@ -1333,15 +1598,15 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
 
 - (void)showTouchModes {
     TemporarySettings* settings = _settings;
-    [self showChoices:@"Touching the screen" options:@[@"Trackpad", @"Touchscreen", @"Mouse"]
+    [self showChoices:@"Touching the screen" options:@[@"Trackpad", @"Touchscreen", @"Tablet"]
               details:@[@"The whole screen works like a MacBook trackpad, with gestures",
-                        @"Like a Windows tablet: tap, scroll with one finger, pinch to zoom, hold for a right click",
-                        @"The pointer is under your finger. One finger clicks and drags, two fingers scroll. For drawing, selecting text, and apps that ignore touch."]
+                        @"The pointer is under your finger. Tap to click, drag to draw or select, scroll with two fingers, hold for a right click.",
+                        @"Like a Windows tablet: scroll with one finger, pinch to zoom, hold for a right click. Some apps ignore touch."]
                footer:@"Swipes and taps with three or four fingers work in all of them. Choose what they do in Trackpad & Keyboard."
-             selected:!settings.absoluteTouchMode ? 0 : AbsoluteTouchHandler.actsAsMouse ? 2 : 1 handler:^(NSInteger choice) {
+             selected:!settings.absoluteTouchMode ? 0 : AbsoluteTouchHandler.oneFingerScroll ? 2 : 1 handler:^(NSInteger choice) {
         settings.absoluteTouchMode = choice != 0;
         if (choice != 0) {
-            AbsoluteTouchHandler.actsAsMouse = choice == 2;
+            AbsoluteTouchHandler.oneFingerScroll = choice == 2;
         }
         [self save];
     }];

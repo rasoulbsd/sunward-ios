@@ -10,6 +10,8 @@
 #import "AppDelegate.h"
 #import "TailnetViewController.h"
 
+@class MLSettingsNavigationController;
+
 // Present inside an MLSettingsNavigationController. Changes are saved as they're made.
 @interface SettingsViewController : UITableViewController
 
@@ -22,6 +24,12 @@
 // What the stream was started with, so the offer to reconnect stays until it's taken.
 // Filled in when the page first appears; pass it on to the next page of the same stream.
 @property (nonatomic, copy) NSString* connectedWith;
+
+// Permissions and what to turn on in iOS, with what's done already
++ (MLSettingsNavigationController*)setupGuide;
+// True once: the first time the app opens
++ (BOOL)shouldOfferSetup;
++ (MLSettingsNavigationController*)lockGuide;
 
 @end
 

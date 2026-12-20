@@ -200,7 +200,9 @@ static NSString* const kScrollSpeedKey = @"ml.trackpad.scrollSpeed";
 
 + (MLTrackpadPinchMode)pinchMode {
     id value = [[self defaults] objectForKey:kPinchModeKey];
-    NSInteger mode = value != nil ? [value integerValue] : MLTrackpadPinchZoomStream;
+    // An iPad's screen is big enough for the whole picture, so pinches are for the app on the PC
+    BOOL iPad = [UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad;
+    NSInteger mode = value != nil ? [value integerValue] : iPad ? MLTrackpadPinchZoomApp : MLTrackpadPinchZoomStream;
     if (mode < MLTrackpadPinchZoomStream || mode > MLTrackpadPinchOff) {
         mode = MLTrackpadPinchZoomStream;
     }
