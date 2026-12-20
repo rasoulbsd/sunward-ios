@@ -974,7 +974,7 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     MLGuideViewController* guide = [MLGuideViewController lockGuide];
     MLSettingsNavigationController* nav = [[MLSettingsNavigationController alloc] initWithRootViewController:guide];
     __weak typeof(nav) weakNav = nav;
-    guide.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithSystemItem:UIBarButtonSystemItemDone primaryAction:[UIAction actionWithHandler:^(UIAction* action) {
+    guide.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone primaryAction:[UIAction actionWithHandler:^(UIAction* action) {
         [weakNav dismissViewControllerAnimated:YES completion:nil];
     }]];
     return nav;
