@@ -11,9 +11,15 @@ on:
     branches:
       - redesign
   workflow_dispatch:
+    inputs:
+      machine:
+        description: macos-26 is free more often, but its Xcode 26 leaves out support for foldable iPhones
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 
 concurrency:
-  group: testflight-${{ github.ref }}
+  group: testflight-${{ github.ref }}-${{ inputs.machine }}
   cancel-in-progress: true
 
 permissions:
@@ -23,8 +29,8 @@ jobs:
   testflight:
     name: Upload to TestFlight
     if: vars.APPLE_TEAM_ID != '' && vars.APP_BUNDLE_ID != ''
-    # GitHub-hosted image with Xcode 27 (the code uses iOS 27 APIs)
-    runs-on: xcode-27
+    # GitHub-hosted image with Xcode 27 (the code uses iOS 27 APIs where it can)
+    runs-on: ${{ inputs.machine || 'xcode-27' }}
     timeout-minutes: 60
 
     env:
