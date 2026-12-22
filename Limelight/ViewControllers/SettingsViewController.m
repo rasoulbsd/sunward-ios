@@ -1220,7 +1220,7 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
 
     // -- Control
     NSMutableArray<MLSettingsRow*>* control = [NSMutableArray array];
-    [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:!settings.absoluteTouchMode ? @"Trackpad" : AbsoluteTouchHandler.oneFingerScroll ? @"Tablet" : @"Touchscreen" tapped:^{ [weakSelf showTouchModes]; }]];
+    [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:!settings.absoluteTouchMode ? @"Trackpad" : AbsoluteTouchHandler.oneFingerScroll ? @"One finger scrolls" : @"Two fingers scroll" tapped:^{ [weakSelf showTouchModes]; }]];
     [control addObject:[self pageWithTitle:@"Trackpad & Keyboard" symbol:@"hand.draw" value:nil tapped:^{
         [weakSelf.navigationController pushViewController:[[MLTrackpadSettingsViewController alloc] init] animated:YES];
     }]];
@@ -1614,15 +1614,15 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
 
 - (void)showTouchModes {
     TemporarySettings* settings = _settings;
-    [self showChoices:@"Touching the screen" options:@[@"Trackpad", @"Touchscreen", @"Tablet"]
+    [self showChoices:@"Touching the screen" options:@[@"Trackpad", @"Touch, one finger scrolls", @"Touch, two fingers scroll"]
               details:@[@"The whole screen works like a MacBook trackpad, with gestures",
-                        @"The pointer is under your finger. Tap to click, drag to draw or select, scroll with two fingers, hold for a right click.",
-                        @"Like a Windows tablet: scroll with one finger, pinch to zoom, hold for a right click. Some apps ignore touch."]
+                        @"Like a tablet: tap to click, scroll with one or two fingers, pinch to zoom, hold for a right click",
+                        @"Tap to click, drag with one finger to draw, select or move things, scroll with two, hold for a right click. Also for apps that ignore touch."]
                footer:@"Swipes and taps with three or four fingers work in all of them. Choose what they do in Trackpad & Keyboard."
-             selected:!settings.absoluteTouchMode ? 0 : AbsoluteTouchHandler.oneFingerScroll ? 2 : 1 handler:^(NSInteger choice) {
+             selected:!settings.absoluteTouchMode ? 0 : AbsoluteTouchHandler.oneFingerScroll ? 1 : 2 handler:^(NSInteger choice) {
         settings.absoluteTouchMode = choice != 0;
         if (choice != 0) {
-            AbsoluteTouchHandler.oneFingerScroll = choice == 2;
+            AbsoluteTouchHandler.oneFingerScroll = choice == 1;
         }
         [self save];
     }];

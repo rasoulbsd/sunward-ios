@@ -102,6 +102,8 @@ typedef NS_ENUM(NSInteger, MLTrackpadPinchMode) {
 -(BOOL)isZoomed;
 -(void)zoomBy:(CGFloat)factor;
 -(CGPoint)panBy:(CGPoint)delta;
+// Two fingers move a zoomed picture before they scroll the host
+@property (nonatomic) BOOL pansWhenZoomed;
 // For touchscreen mode, which hands over the touches once they're a gesture:
 // forget the last gesture, and end its momentum
 -(void)beginSequence;

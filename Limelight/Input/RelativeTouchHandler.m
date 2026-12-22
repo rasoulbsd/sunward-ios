@@ -795,6 +795,14 @@ static short clampShort(CGFloat value) {
         if (mode == TouchModeScroll) {
             CGFloat dx = centroid.x - touchLocation.x;
             CGFloat dy = centroid.y - touchLocation.y;
+            if (_pansWhenZoomed && [self isZoomed]) {
+                CGFloat scale = view.transform.a;
+                CGPoint rest = [self panBy:CGPointMake(dx * scale, dy * scale)];
+                dx = rest.x / scale;
+                dy = rest.y / scale;
+                // The picture moved under the fingers
+                centroid = [self centroidOf:active inView:view];
+            }
             CGFloat speed = MLTrackpadSettings.scrollSpeed * 10.0;
             CGFloat direction = MLTrackpadSettings.naturalScrolling ? 1.0 : -1.0;
             // Natural: content follows the fingers. Wheel up is positive, wheel right is positive.

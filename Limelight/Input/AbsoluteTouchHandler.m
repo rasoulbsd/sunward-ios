@@ -26,7 +26,7 @@
 // How long to wait for a second finger before the first one presses the mouse button
 #define PRESS_DELAY 0.080f
 
-static NSString* const kOneFingerScrollKey = @"ml.touch.oneFingerScroll";
+static NSString* const kOneFingerScrollKey = @"ml.touch.fingerScrolls";
 
 @implementation AbsoluteTouchHandler {
     StreamView* view;
@@ -51,7 +51,8 @@ static NSString* const kOneFingerScrollKey = @"ml.touch.oneFingerScroll";
 }
 
 + (BOOL)oneFingerScroll {
-    return [[NSUserDefaults standardUserDefaults] boolForKey:kOneFingerScrollKey];
+    NSNumber* value = [[NSUserDefaults standardUserDefaults] objectForKey:kOneFingerScrollKey];
+    return value == nil || [value boolValue];
 }
 
 + (void)setOneFingerScroll:(BOOL)oneFingerScroll {
@@ -207,10 +208,17 @@ static NSString* const kOneFingerScrollKey = @"ml.touch.oneFingerScroll";
         realTouches = [AbsoluteTouchHandler oneFingerScroll] && (LiGetHostFeatureFlags() & LI_FF_PEN_TOUCH_EVENTS) != 0;
     }
     
-    if (!inGesture && count >= (realTouches ? 3 : 2)) {
-        // Windows handles one and two real fingers itself. The rest is for the gestures in the settings.
+    // Two real fingers zoom the app on the host. When a pinch is for the picture here
+    // instead, they're a gesture like three and four are.
+    BOOL twoAreReal = realTouches && MLTrackpadSettings.pinchMode != MLTrackpadPinchZoomStream;
+    if (!inGesture && count >= (twoAreReal ? 3 : 2)) {
         inGesture = YES;
-        [self cancelRealTouches];
+        if (realTouches) {
+            [self cancelRealTouches];
+            // The wheel and clicks go to the pointer, which real touches don't move
+            [view updateCursorLocation:[[touches anyObject] locationInView:view] isMouse:NO];
+        }
+        gestures.pansWhenZoomed = realTouches;
         [self stopTimers];
         [self releaseButtons];
         [gestures beginSequence];
