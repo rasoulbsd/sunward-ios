@@ -527,6 +527,21 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         case MLInputActionLeave:
             [self leaveForDevice];
             break;
+        case MLInputActionPictureFit:
+            [self nextScalingMode];
+            break;
+        case MLInputActionResetZoom:
+            [self resetZoom];
+            break;
+        case MLInputActionSmallWindow:
+            [_streamMan.renderer.pictureInPicture start];
+            break;
+        case MLInputActionSettings:
+            [self showStreamSettings];
+            break;
+        case MLInputActionCapture:
+        case MLInputActionQuit:
+            break;
     }
 }
 
@@ -570,7 +585,19 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         
 #if !TARGET_OS_TV
         if ([self hasHardwareInput]) {
-            [self showInputHint:@"Globe+H goes to the iPad · ⌃⌥⇧Z frees the mouse and keyboard · ⌘⌥Q ends the stream"
+            NSMutableArray* hints = [NSMutableArray arrayWithObject:@"Globe+H goes to the iPad"];
+            if ([UIDevice currentDevice].userInterfaceIdiom != UIUserInterfaceIdiomPad) {
+                [hints removeAllObjects];
+            }
+            NSString* capture = [MLShortcuts labelFor:@"capture"];
+            if (capture != nil) {
+                [hints addObject:[capture stringByAppendingString:@" frees the mouse and keyboard"]];
+            }
+            NSString* quit = [MLShortcuts labelFor:@"quit"];
+            if (quit != nil) {
+                [hints addObject:[quit stringByAppendingString:@" ends the stream"]];
+            }
+            [self showInputHint:hints.count > 0 ? [hints componentsJoinedByString:@" · "] : @"The keyboard and mouse go to the PC"
                          symbol:@"keyboard"];
             
             __weak typeof(self) weakSelf = self;

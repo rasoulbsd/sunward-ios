@@ -7,6 +7,7 @@
 //
 
 #import <Foundation/Foundation.h>
+#import "Shortcuts.h"
 
 @interface KeyboardSupport : NSObject
 
@@ -21,8 +22,7 @@ struct KeyEvent {
 + (struct KeyEvent) translateKeyEvent:(unichar) inputChar withModifierFlags:(UIKeyModifierFlags)modifierFlags;
 
 // Input capture: while captured (the default during a stream), the keyboard and
-// mouse go to the host. Ctrl+Option+Shift+Z toggles it, Ctrl+Option+Shift+Q
-// asks to end the stream.
+// mouse go to the host.
 + (BOOL)inputCaptured;
 + (void)setInputCaptured:(BOOL)captured;
 // Fresh state for a new stream: captured, nothing held
@@ -51,6 +51,10 @@ struct KeyEvent {
 // Key commands that claim system shortcuts (Cmd+Space, Cmd+Tab, ...) while captured
 + (NSArray<UIKeyCommand*>*)priorityKeyCommandsWithAction:(SEL)action;
 + (void)handleKeyCommand:(UIKeyCommand*)command;
+// The key and modifiers as they're labeled, or nil for a modifier on its own
++ (MLKeys*)keysForKey:(UIKey*)key;
+// Whether iPadOS or iOS acts on these keys itself, unless the device is locked to the app
++ (BOOL)deviceKeepsKeys:(MLKeys*)keys;
 // Whether this is the Command or Control key, and which of the two iPadOS takes it for
 + (BOOL)isCommandOrControl:(UIKey*)key control:(BOOL*)control;
 // Follow the keyboard connected now (again after another one connects)
@@ -65,9 +69,16 @@ extern NSString* const MLInputQuitRequestedNotification;
 extern NSString* const MLInputActionNotification;
 
 typedef NS_ENUM(NSInteger, MLInputAction) {
-    // Ctrl+Option+Shift with S, V, M or H, mostly as in Moonlight for PC
+    // What keyboard shortcuts do in the app (see Shortcuts)
     MLInputActionStatistics,
     MLInputActionTypeClipboard,
     MLInputActionTouchMode,
     MLInputActionLeave,
+    MLInputActionPictureFit,
+    MLInputActionResetZoom,
+    MLInputActionSmallWindow,
+    MLInputActionSettings,
+    // These two have their own notifications
+    MLInputActionCapture,
+    MLInputActionQuit,
 };

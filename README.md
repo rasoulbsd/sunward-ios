@@ -15,6 +15,7 @@ Sunward is a client for iPhone and iPad that connects to a [Sunshine](https://gi
 - Option with a two-finger swipe on the iPad keyboard's trackpad switches desktops and opens Task View, since iPadOS keeps three- and four-finger swipes to itself
 - Cmd+Tab and Cmd+Space on the PC without locking the iPad, by swapping two keys (Settings → Cmd+Tab on the PC)
 - Ctrl+Option+Shift with S shows statistics, with V types the clipboard on the PC, and with M switches between trackpad and touchscreen
+- Every keyboard shortcut can get other keys or be turned off, separately on each device (Settings → Keyboard shortcuts)
 - Built-in Tailscale: reach your PC from anywhere without the Tailscale app (Settings → Tailscale)
 - A round menu during the stream for the keyboard, Windows shortcuts and stream settings
 - Pictures in the shape and resolution of your screen

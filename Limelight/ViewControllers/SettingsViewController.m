@@ -15,6 +15,7 @@
 #import "StreamMenu.h"
 #import "DeviceStatusView.h"
 #import "PictureInPicture.h"
+#import "ShortcutsViewController.h"
 #import "TemporarySettings.h"
 #import "DataManager.h"
 #import "Utils.h"
@@ -506,7 +507,7 @@ typedef NS_ENUM(NSInteger, MLSetupState) {
 
 // Rows of the Keyboard & Stream section (also the tags of their switches)
 typedef NS_ENUM(NSInteger, MLKeyboardRow) {
-    MLKeyboardRowMacShortcuts = 100,
+    MLKeyboardRowShortcuts = 100,
     MLKeyboardRowMenuButton,
     // iPad only
     MLKeyboardRowOptionSwipe,
@@ -614,7 +615,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLTrackpadSectionFourFinger:
             return @"These swipes are for the screen. iPadOS keeps them to itself on the iPad keyboard's trackpad, so hold Option and swipe with two fingers there. With Option+Shift it does the three-finger swipes.";
         case MLTrackpadSectionKeyboard:
-            return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Option+← and → or Cmd+` switch tabs, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen, and H gets ready to go to the iPad.";
+            return @"During a stream the mouse and keyboard stay in the stream. Keyboard shortcuts has the full list, and lets you change the keys.";
         default:
             return nil;
     }
@@ -745,9 +746,9 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
                                       value:[MLTrackpadSettings nameForPinchMode:MLTrackpadSettings.pinchMode]
                                      symbol:@"arrow.up.left.and.arrow.down.right"];
         case MLTrackpadSectionKeyboard:
-            switch (MLKeyboardRowMacShortcuts + indexPath.row) {
-                case MLKeyboardRowMacShortcuts:
-                    return [self switchCellWithTitle:@"Mac shortcuts as Windows shortcuts" symbol:@"command" on:KeyboardSupport.macShortcuts tag:MLKeyboardRowMacShortcuts];
+            switch (MLKeyboardRowShortcuts + indexPath.row) {
+                case MLKeyboardRowShortcuts:
+                    return [self valueCellWithTitle:@"Keyboard shortcuts" value:KeyboardSupport.macShortcuts ? nil : @"Mac shortcuts off" symbol:@"keyboard"];
                 case MLKeyboardRowMenuButton:
                     return [self switchCellWithTitle:@"Round menu button during a stream" symbol:@"slider.horizontal.3" on:MLStreamMenu.showsButton tag:MLKeyboardRowMenuButton];
                 case MLKeyboardRowOptionSwipe:
@@ -801,7 +802,6 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
             [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:MLTrackpadSectionThreeFinger] withRowAnimation:UITableViewRowAnimationFade];
             break;
         case MLPointerRowHaptics: MLTrackpadSettings.gestureHaptics = sender.on; break;
-        case MLKeyboardRowMacShortcuts: KeyboardSupport.macShortcuts = sender.on; break;
         case MLKeyboardRowMenuButton: MLStreamMenu.showsButton = sender.on; break;
         case MLKeyboardRowLockReminder: MLStreamMenu.remindsToLock = sender.on; break;
         case MLKeyboardRowOptionSwipe: MLTrackpadSettings.optionSwipe = sender.on; break;
@@ -851,7 +851,10 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         [self presentViewController:alert animated:YES completion:nil];
     }
     else if (indexPath.section == MLTrackpadSectionKeyboard) {
-        if (MLKeyboardRowMacShortcuts + indexPath.row == MLKeyboardRowLock) {
+        if (MLKeyboardRowShortcuts + indexPath.row == MLKeyboardRowShortcuts) {
+            [self.navigationController pushViewController:[[ShortcutsViewController alloc] init] animated:YES];
+        }
+        else if (MLKeyboardRowShortcuts + indexPath.row == MLKeyboardRowLock) {
             [self.navigationController pushViewController:[MLGuideViewController lockGuide] animated:YES];
         }
     }
@@ -1223,6 +1226,9 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     [control addObject:[self pageWithTitle:@"Touching the screen" symbol:@"hand.tap" value:!settings.absoluteTouchMode ? @"Trackpad" : AbsoluteTouchHandler.oneFingerScroll ? @"One finger scrolls" : @"Two fingers scroll" tapped:^{ [weakSelf showTouchModes]; }]];
     [control addObject:[self pageWithTitle:@"Trackpad & Keyboard" symbol:@"hand.draw" value:nil tapped:^{
         [weakSelf.navigationController pushViewController:[[MLTrackpadSettingsViewController alloc] init] animated:YES];
+    }]];
+    [control addObject:[self pageWithTitle:@"Keyboard shortcuts" symbol:@"keyboard" value:[MLShortcuts changed] ? @"Changed" : nil tapped:^{
+        [weakSelf.navigationController pushViewController:[[ShortcutsViewController alloc] init] animated:YES];
     }]];
     if ([UIDevice currentDevice].userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         [control addObject:[self pageWithTitle:@"Between the iPad and the PC" symbol:@"arrow.left.arrow.right" value:nil tapped:^{

@@ -113,6 +113,9 @@
 		A1E0C0DE2F0000170053554E /* TailnetViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000160053554E /* TailnetViewController.m */; };
 		A1E0C0DE2F0000200053554E /* DeviceStatusView.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000190053554E /* DeviceStatusView.m */; };
 		A1E0C0DE2F0000230053554E /* PictureInPicture.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000220053554E /* PictureInPicture.m */; };
+		A1E0C0DE2F0000280053554E /* Shortcuts.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000250053554E /* Shortcuts.m */; };
+		A1E0C0DE2F0000290053554E /* Shortcuts.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000250053554E /* Shortcuts.m */; };
+		A1E0C0DE2F0000300053554E /* ShortcutsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000270053554E /* ShortcutsViewController.m */; };
 		A1E0C0DE2F0000050053554E /* StreamMenu.m in Sources */ = {isa = PBXBuildFile; fileRef = A1E0C0DE2F0000040053554E /* StreamMenu.m */; };
 		FB4A23B81A9D3637004D2EF2 /* LoadingFrameViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = FB4A23B71A9D3637004D2EF2 /* LoadingFrameViewController.m */; };
 		FB53E1431BE5DC4400CD6ECE /* IdManager.m in Sources */ = {isa = PBXBuildFile; fileRef = FB53E1421BE5DC4400CD6ECE /* IdManager.m */; };
@@ -299,6 +302,10 @@
 		A1E0C0DE2F0000190053554E /* DeviceStatusView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = DeviceStatusView.m; sourceTree = "<group>"; };
 		A1E0C0DE2F0000210053554E /* PictureInPicture.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = PictureInPicture.h; sourceTree = "<group>"; };
 		A1E0C0DE2F0000220053554E /* PictureInPicture.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = PictureInPicture.m; sourceTree = "<group>"; };
+		A1E0C0DE2F0000240053554E /* Shortcuts.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Shortcuts.h; sourceTree = "<group>"; };
+		A1E0C0DE2F0000250053554E /* Shortcuts.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = Shortcuts.m; sourceTree = "<group>"; };
+		A1E0C0DE2F0000260053554E /* ShortcutsViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ShortcutsViewController.h; sourceTree = "<group>"; };
+		A1E0C0DE2F0000270053554E /* ShortcutsViewController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = ShortcutsViewController.m; sourceTree = "<group>"; };
 		A1E0C0DE2F0000030053554E /* StreamMenu.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = StreamMenu.h; sourceTree = "<group>"; };
 		A1E0C0DE2F0000040053554E /* StreamMenu.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = StreamMenu.m; sourceTree = "<group>"; };
 		FB4A23B61A9D3637004D2EF2 /* LoadingFrameViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LoadingFrameViewController.h; sourceTree = "<group>"; };
@@ -556,6 +563,8 @@
 				FB4678EC1A50C40900377732 /* OnScreenControls.m */,
 				FB1A674B2131E65900507771 /* KeyboardSupport.h */,
 				FB1A674C2131E65900507771 /* KeyboardSupport.m */,
+				A1E0C0DE2F0000240053554E /* Shortcuts.h */,
+				A1E0C0DE2F0000250053554E /* Shortcuts.m */,
 				9897B6A0221260EF00966419 /* Controller.m */,
 				9897B6A32212610800966419 /* Controller.h */,
 				9827E7A22514366900F25707 /* HapticContext.m */,
@@ -634,6 +643,8 @@
 				A1E0C0DE2F0000030053554E /* StreamMenu.h */,
 				A1E0C0DE2F0000150053554E /* TailnetViewController.h */,
 				A1E0C0DE2F0000160053554E /* TailnetViewController.m */,
+				A1E0C0DE2F0000260053554E /* ShortcutsViewController.h */,
+				A1E0C0DE2F0000270053554E /* ShortcutsViewController.m */,
 				A1E0C0DE2F0000040053554E /* StreamMenu.m */,
 				FB4A23B71A9D3637004D2EF2 /* LoadingFrameViewController.m */,
 			);
@@ -940,6 +951,7 @@
 				FB1A67D82132460400507771 /* StreamView.m in Sources */,
 				FB1A67DA2132460400507771 /* OnScreenControls.m in Sources */,
 				FB1A67DC2132460400507771 /* KeyboardSupport.m in Sources */,
+				A1E0C0DE2F0000290053554E /* Shortcuts.m in Sources */,
 				FB1A67CD213245F800507771 /* DataManager.m in Sources */,
 				FB1A67CF213245F800507771 /* TemporaryApp.m in Sources */,
 				FB1A67D1213245F800507771 /* TemporaryHost.m in Sources */,
@@ -978,6 +990,8 @@
 				9819CC22254F180F008A7C8E /* AbsoluteTouchHandler.m in Sources */,
 				9819CC14254F107A008A7C8E /* RelativeTouchHandler.m in Sources */,
 				FB1A674D2131E65900507771 /* KeyboardSupport.m in Sources */,
+				A1E0C0DE2F0000280053554E /* Shortcuts.m in Sources */,
+				A1E0C0DE2F0000300053554E /* ShortcutsViewController.m in Sources */,
 				FB89463219F646E200339C8A /* VideoDecoderRenderer.m in Sources */,
 				FB290D0419B2C406004C83CF /* AppDelegate.m in Sources */,
 				FB9AFD401A7E127D00872C98 /* AppListResponse.m in Sources */,

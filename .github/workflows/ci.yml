@@ -15,6 +15,22 @@ permissions:
   contents: read
 
 jobs:
+  keyboard:
+    name: Keyboard shortcuts
+    runs-on: xcode-27
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Press keys and check what the PC gets
+        run: |
+          SDK=$(xcrun --sdk macosx --show-sdk-path)
+          xcrun clang -target $(uname -m)-apple-ios17.0-macabi -isysroot "$SDK" -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" \
+            -fobjc-arc -fmodules -include Limelight/Limelight-Prefix.pch -I Limelight -I Limelight/Input -I Limelight/Utility -I moonlight-common/moonlight-common-c/src \
+            -framework UIKit -framework Foundation -framework GameController \
+            .github/keyboard-test/main.m Limelight/Input/KeyboardSupport.m Limelight/Input/Shortcuts.m -o keyboard-test
+          ./keyboard-test
+
   build:
     name: Build (${{ matrix.platform }})
     runs-on: xcode-27
