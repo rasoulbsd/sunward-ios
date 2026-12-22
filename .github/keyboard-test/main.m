@@ -31,7 +31,8 @@ int LiSendKeyboardEvent(short code, char action, char modifiers) {
         if (!win) winAlone = NO; else if (!isWin) winAlone = YES;
         ctrlShiftAlone = (ctrl && isShift && !isAlt && !isWin) || (shift && isCtrl && !isAlt && !isWin);
         [held addObject:@(vk)];
-        if (!(ctrl || alt || shift || win)) {
+        // The key that does nothing, tapped so that Windows ignores the held modifiers
+        if (!(ctrl || alt || shift || win) && vk != 0xE8) {
             char expected = (isCtrl ? MODIFIER_CTRL : 0) | (isAlt ? MODIFIER_ALT : 0) | (isShift ? MODIFIER_SHIFT : 0) | (isWin ? MODIFIER_META : 0);
             if ((modifiers & 0x0F) != expected) [got addObject:@"(flags differ from the held keys)"];
             [got addObject:[NSString stringWithFormat:@"%@%@%@%@%@", isCtrl ? @"Ctrl+" : @"", isAlt ? @"Alt+" : @"", isShift ? @"Shift+" : @"", isWin ? @"Win+" : @"", name(vk)]];
@@ -99,7 +100,7 @@ int main(void) {
         [KeyboardSupport resetForNewStream];
 
         check(@"a", @"A"); check(@"shift a", @"Shift+A"); check(@"cmd c", @"Ctrl+C"); check(@"cmd c v", @"Ctrl+C, Ctrl+V"); check(@"ctrl c", @"Ctrl+C");
-        check(@"cmd 1", @"Ctrl+1"); check(@"cmd shift t", @"Ctrl+Shift+T"); check(@"opt f", @"Alt+F");
+        check(@"cmd 1", @"Ctrl+1"); check(@"cmd shift t", @"Ctrl+Shift+T"); check(@"opt f", @"Alt+F"); check(@"opt", @"Alt alone");
         check(@"cmd", @"Win alone"); check(@"cmd wait", @""); check(@"cmd c -cmd cmd", @"Ctrl+C, Win alone"); check(@"globe", @"Esc");
         check(@"cmd tab", @"Alt+Tab"); check(@"cmd tab tab", @"Alt+Tab, Alt+Tab"); check(@"cmd shift tab", @"Alt+Shift+Tab"); check(@"opt tab", @"Alt+Tab"); check(@"ctrl tab", @"Ctrl+Tab");
         check(@"cmd space", @"Win+S"); check(@"cmd q", @"Alt+F4"); check(@"cmd m", @"Win+Down"); check(@"cmd h", @"Win+Down"); check(@"ctrl cmd f", @"F11"); check(@"ctrl cmd q", @"Win+L");

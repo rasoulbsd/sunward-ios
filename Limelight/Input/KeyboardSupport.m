@@ -21,6 +21,7 @@ static NSString* const kSwappedKey = @"ml.keyboard.commandControlSwapped";
 enum {
     VK_ML_TAB = 0x09, VK_ML_SPACE = 0x20, VK_ML_S = 0x53, VK_ML_LWIN = 0x5B,
     VK_ML_LSHIFT = 0xA0, VK_ML_LCONTROL = 0xA2, VK_ML_LMENU = 0xA4,
+    VK_ML_UNASSIGNED = 0xE8, // Does nothing in Windows
 };
 
 // A key tapped with modifiers on the host
@@ -100,6 +101,21 @@ static void MLTapKey(short vk, char modifiers) {
     MLSendKey(NO, vk, modifiers);
 }
 
+// Windows acts on modifiers that are pressed and let go without another key: Alt opens the
+// app's menu, and Ctrl+Shift changes the keyboard layout. Tap a key before letting go of
+// them, when their own key went to something else.
+static void MLMaskHeld(void) {
+    BOOL ctrl = [sHostDown containsObject:@(VK_ML_LCONTROL)] || [sHostDown containsObject:@(VK_ML_LCONTROL + 1)];
+    BOOL alt = [sHostDown containsObject:@(VK_ML_LMENU)] || [sHostDown containsObject:@(VK_ML_LMENU + 1)];
+    BOOL shift = [sHostDown containsObject:@(VK_ML_LSHIFT)] || [sHostDown containsObject:@(VK_ML_LSHIFT + 1)];
+    if (ctrl && (alt || shift)) {
+        MLTapKey(VK_ML_UNASSIGNED, MLModifiers(ctrl, alt, shift, NO));
+    }
+    else if (alt) {
+        MLTapKey(VK_ML_LCONTROL, MLModifiers(YES, alt, shift, NO));
+    }
+}
+
 // Press the combo's modifiers that aren't already down, tap the key, release them again
 static void MLTapCombo(MLCombo combo) {
     short pressed[4];
@@ -146,10 +162,7 @@ static void MLTapInstead(MLCombo combo) {
     const short cmd = sCmdHostKey, ctrl = sCtrlVK, alt = sAltVK, shift = sShiftVK;
     // Modifiers the combo has too can stay down
     BOOL releaseAlt = alt != 0 && !combo.alt, releaseShift = shift != 0 && !combo.shift;
-    if (releaseAlt) {
-        // Windows opens the app's menu when Alt is pressed and released on its own
-        MLTapKey(VK_ML_LCONTROL, MODIFIER_CTRL | MODIFIER_ALT);
-    }
+    MLMaskHeld();
     sCmdHostKey = 0;
     sCtrlVK = 0;
     if (releaseAlt) sAltVK = 0;
@@ -179,10 +192,8 @@ static void MLTapInstead(MLCombo combo) {
         sCmdHostKey = cmd;
         if (cmd != ctrl) MLSendKey(YES, cmd, MLHostModifiers(-1, -1, -1));
     }
-    if (releaseAlt && ctrl == 0 && cmd == 0) {
-        // The same when the user lets go of it now
-        MLTapKey(VK_ML_LCONTROL, MODIFIER_CTRL | MODIFIER_ALT);
-    }
+    // The user may let go of them now
+    MLMaskHeld();
 }
 
 static void MLNoteCmdShift(void) {
@@ -313,10 +324,7 @@ static void MLReleaseCmd(void) {
             [held addObject:vk];
         }
     }
-    if ([held containsObject:@(VK_ML_LMENU)] || [held containsObject:@(VK_ML_LMENU + 1)]) {
-        // Windows opens the app's menu when Alt is pressed and released on its own
-        MLTapKey(VK_ML_LCONTROL, MODIFIER_CTRL | MODIFIER_ALT);
-    }
+    MLMaskHeld();
     for (NSNumber* vk in held) {
         MLSendKey(NO, [vk shortValue], 0);
     }
@@ -328,6 +336,7 @@ static void MLReleaseCmd(void) {
 + (void)releaseAllKeys {
     MLEnsureState();
     [self noteOtherInput];
+    MLMaskHeld();
     for (NSNumber* vk in [sHostDown allObjects]) {
         LiSendKeyboardEvent(0x8000 | [vk shortValue], KEY_ACTION_UP, 0);
     }
@@ -643,6 +652,7 @@ static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModi
         // Cmd+Tab: Windows app switcher (Alt stays held until Cmd is released)
         if (usage == UIKeyboardHIDUsageKeyboardTab && [MLShortcuts isOn:@"switchApps"]) {
             if (sCmdHostKey != VK_ML_LMENU) {
+                MLMaskHeld();
                 MLSendKey(NO, VK_ML_LCONTROL, MLHostModifiers(0, -1, -1));
                 sCmdHostKey = VK_ML_LMENU;
                 MLSendKey(YES, VK_ML_LMENU, MLHostModifiers(-1, 1, -1));

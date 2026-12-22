@@ -71,7 +71,7 @@ jobs:
           mkdir -p shots; N=$(echo $KIND | tr -d ' ')
           start() { SIMCTL_CHILD_SUNWARD_DEMO=$1 lim xcrun simctl launch --terminate-running-process $U $ID -ml.setup.offered YES >/dev/null; }
           LIM=120 start empty; sleep 60
-          for M in empty one hosts apps settings menu setup lock; do
+          for M in empty one hosts apps settings menu setup lock shortcuts; do
             start $M; sleep 14; lim xcrun simctl io $U screenshot "shots/$N-$M.png" >/dev/null 2>&1 || true
           done
           ls -la shots

@@ -59,6 +59,9 @@ demo = r"""
     else if ([mode isEqualToString:@"setup"]) {
         [self presentViewController:[SettingsViewController setupGuide] animated:NO completion:nil];
     }
+    else if ([mode isEqualToString:@"shortcuts"]) {
+        [self presentViewController:[[MLSettingsNavigationController alloc] initWithRootViewController:[[ShortcutsViewController alloc] init]] animated:NO completion:nil];
+    }
     else if ([mode isEqualToString:@"lock"]) {
         [self presentViewController:[SettingsViewController lockGuide] animated:NO completion:nil];
     }
@@ -85,5 +88,5 @@ demo = r"""
 """
 i = s.rindex("@end")
 s = s[:i] + "#if !TARGET_OS_TV" + demo + "#endif\n" + s[i:]
-s = s.replace('#import "ComputerScrollView.h"\n', '#import "ComputerScrollView.h"\n#import "StreamMenu.h"\n', 1)
+s = s.replace('#import "ComputerScrollView.h"\n', '#import "ComputerScrollView.h"\n#import "StreamMenu.h"\n#import "ShortcutsViewController.h"\n', 1)
 open(P, "w").write(s)
