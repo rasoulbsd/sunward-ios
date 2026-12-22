@@ -165,7 +165,7 @@ static NSString* const kDefaultsAppliedKey = @"ml.display.defaultsApplied";
 
 + (NSInteger)monitorScalingMode {
     NSNumber* mode = [[NSUserDefaults standardUserDefaults] objectForKey:kMonitorScalingKey];
-    return mode != nil ? MAX(VIDEO_SCALING_FIT, MIN(VIDEO_SCALING_STRETCH, [mode integerValue])) : VIDEO_SCALING_STRETCH;
+    return mode != nil ? MAX(VIDEO_SCALING_FIT, MIN(VIDEO_SCALING_STRETCH, [mode integerValue])) : VIDEO_SCALING_FIT;
 }
 
 + (void)setMonitorScalingMode:(NSInteger)mode {
