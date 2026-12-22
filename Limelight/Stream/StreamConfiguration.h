@@ -18,6 +18,8 @@
 @property int serverCodecModeSupport;
 @property int width;
 @property int height;
+// The stream shows the PC's own monitor, whose shape stays as it is
+@property BOOL copiesMonitor;
 @property int frameRate;
 @property int bitRate;
 @property int riKeyId;

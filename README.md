@@ -19,7 +19,7 @@ Sunward is a client for iPhone and iPad that connects to a [Sunshine](https://gi
 - Built-in Tailscale: reach your PC from anywhere without the Tailscale app (Settings → Tailscale)
 - A round menu during the stream for the keyboard, Windows shortcuts and stream settings
 - Pictures in the shape and resolution of your screen
-- Mac shortcuts sent as their Windows equivalents: Cmd as Ctrl, Cmd on its own as the Windows key, Cmd+Tab as Alt+Tab, Cmd+Space as Windows search, Cmd+Q as Alt+F4, and more
+- Mac shortcuts sent as their Windows equivalents: Cmd as Ctrl, Cmd on its own as the Windows key, Cmd+Tab as Alt+Tab, Cmd+Space as Windows search, Cmd+Q as Alt+F4, Cmd+Option+← and → as the previous and next tab, and more
 
 ## Install
 

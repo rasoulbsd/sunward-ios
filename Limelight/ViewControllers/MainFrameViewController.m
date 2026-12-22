@@ -748,6 +748,13 @@ static NSMutableSet* hostList;
 #endif
         _streamConfig.width = displayResolution.width;
         _streamConfig.height = displayResolution.height;
+#if !TARGET_OS_TV
+        _streamConfig.copiesMonitor = [MLDisplayOptions copiesMonitor:app.name];
+        if (_streamConfig.copiesMonitor) {
+            _streamConfig.width = MLDisplayOptions.monitorSize.width;
+            _streamConfig.height = MLDisplayOptions.monitorSize.height;
+        }
+#endif
         Log(LOG_I, @"Matching display resolution: %dx%d", _streamConfig.width, _streamConfig.height);
     }
     else {

@@ -16,6 +16,7 @@
 #import "RelativeTouchHandler.h"
 #import "AbsoluteTouchHandler.h"
 #import "KeyboardInputField.h"
+#import "../Utility/DisplayOptions.h"
 
 @implementation StreamView {
     OnScreenControls* onScreenControls;
@@ -62,6 +63,11 @@
 
     // The video can extend past our bounds when it's scaled to fill them
     self->videoScalingMode = settings.videoScalingMode;
+#if !TARGET_OS_TV
+    if (streamConfig.copiesMonitor) {
+        self->videoScalingMode = (int)MLDisplayOptions.monitorScalingMode;
+    }
+#endif
     self.clipsToBounds = (videoScalingMode == VIDEO_SCALING_FILL);
 
     keysDown = [[NSMutableSet alloc] init];

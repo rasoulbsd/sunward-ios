@@ -43,6 +43,13 @@ typedef NS_ENUM(NSInteger, MLPictureShape) {
 // What a stream started now would ask the host for
 + (CGSize)streamSizeForSettings:(TemporarySettings*)settings window:(nullable UIWindow*)window;
 
+// An app on the host that copies the PC's own monitor (called "Duplicate"). Nothing on the
+// PC changes size for it, so matching this display would only add black bars to the video.
+// It gets the monitor's size instead, and its own way to fit this screen.
++ (BOOL)copiesMonitor:(nullable NSString*)appName;
++ (CGSize)monitorSize;
+@property (class, nonatomic) NSInteger monitorScalingMode;
+
 + (NSInteger)recommendedBitrateForSize:(CGSize)size frameRate:(NSInteger)frameRate;
 
 // Where a picture of the given size ends up on a screen (may extend past it when it's cropped)

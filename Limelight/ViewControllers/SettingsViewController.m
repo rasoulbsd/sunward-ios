@@ -614,7 +614,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
         case MLTrackpadSectionFourFinger:
             return @"These swipes are for the screen. iPadOS keeps them to itself on the iPad keyboard's trackpad, so hold Option and swipe with two fingers there. With Option+Shift it does the three-finger swipes.";
         case MLTrackpadSectionKeyboard:
-            return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen, and H gets ready to go to the iPad.";
+            return @"Cmd works as Ctrl, and opens the Start menu when you press it on its own. Cmd+Tab is Alt+Tab, Cmd+Space is Windows search, Cmd+Q is Alt+F4, Cmd+← and → go to the line start and end, Option+← and → move by word, Cmd+Option+← and → or Cmd+` switch tabs, Cmd+Shift+4 is Snipping Tool, Ctrl+← and → switch desktops.\n\nDuring a stream the mouse and keyboard stay in the stream. Ctrl+Option+Shift+Z releases them and captures them again, Cmd+Option+Q or Ctrl+Option+Shift+Q ends the stream. With Ctrl+Option+Shift, S shows statistics, V types the iPad's clipboard on the PC, and M switches between trackpad and touchscreen, and H gets ready to go to the iPad.";
         default:
             return nil;
     }
@@ -1180,6 +1180,9 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     [picture addObject:[self pageWithTitle:@"Shape" symbol:@"aspectratio" value:[MLDisplayOptions nameForShape:shape] tapped:^{ [weakSelf showShapes]; }]];
     [picture addObject:[self pageWithTitle:@"Resolution" symbol:@"square.resize" value:[SettingsViewController nameForSize:[self streamSize]] tapped:^{ [weakSelf showResolutions]; }]];
     [picture addObject:[self pageWithTitle:@"On this screen" symbol:@"rectangle.inset.filled" value:[MLDisplayOptions nameForScalingMode:settings.videoScalingMode] tapped:^{ [weakSelf showScalingModes]; }]];
+    if (matching) {
+        [picture addObject:[self pageWithTitle:@"Duplicate on this screen" symbol:@"rectangle.on.rectangle" value:[MLDisplayOptions nameForScalingMode:MLDisplayOptions.monitorScalingMode] tapped:^{ [weakSelf showMonitorScalingModes]; }]];
+    }
     CGSize safe = [MLDisplayOptions displaySizeForWindow:self.view.window safeArea:YES scale:1.0];
     if (matching && safe.width < [self screenSize].width) {
         [picture addObject:[self switchWithTitle:@"Avoid the camera cutout" detail:@"A slightly narrower picture, with nothing behind the rounded corners" symbol:@"iphone.landscape" on:settings.resolutionMode == RESOLUTION_MODE_SAFE_AREA switched:^(BOOL on) {
@@ -1542,6 +1545,19 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     TemporarySettings* settings = _settings;
     [self showChoices:@"On this screen" options:names details:details footer:@"You can also change this during a stream, from the round menu button." selected:settings.videoScalingMode handler:^(NSInteger mode) {
         settings.videoScalingMode = (typeof(settings.videoScalingMode))mode;
+        [self save];
+    }];
+}
+
+- (void)showMonitorScalingModes {
+    NSMutableArray* names = [NSMutableArray array];
+    NSMutableArray* details = [NSMutableArray array];
+    for (NSInteger mode = VIDEO_SCALING_FIT; mode <= VIDEO_SCALING_STRETCH; mode++) {
+        [names addObject:[MLDisplayOptions nameForScalingMode:mode]];
+        [details addObject:[MLDisplayOptions descriptionForPicture:MLDisplayOptions.monitorSize scalingMode:mode onScreen:[self screenSize]]];
+    }
+    [self showChoices:@"Duplicate on this screen" options:names details:details footer:@"For the \"Duplicate\" app, which copies the PC's own monitor. The monitor keeps its resolution, so only the picture here changes. You can also switch it during a stream with Picture fit in the round menu." selected:MLDisplayOptions.monitorScalingMode handler:^(NSInteger mode) {
+        MLDisplayOptions.monitorScalingMode = mode;
         [self save];
     }];
 }

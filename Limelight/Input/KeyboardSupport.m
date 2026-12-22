@@ -147,6 +147,8 @@ static void MLTapWithoutCmd(MLCombo combo) {
     // Physically held Shift/Alt stay pressed on the host: release the ones the combo doesn't want
     short releaseShift = combo.shift ? 0 : sShiftVK;
     short releaseAlt = combo.alt ? 0 : sAltVK;
+    // Windows opens the app's menu when Alt is pressed and released on its own
+    if (releaseAlt) MLTapKey(VK_ML_LCONTROL, MODIFIER_CTRL | MODIFIER_ALT);
     if (releaseShift) MLSendKey(NO, releaseShift, MLHostModifiers(0, -1, 0));
     if (releaseAlt) MLSendKey(NO, releaseAlt, MLHostModifiers(0, 0, releaseShift ? 0 : -1));
 
@@ -615,10 +617,22 @@ static UIKeyboardHIDUsage MLModifierTakenFor(UIKeyboardHIDUsage usage, UIKeyModi
                 if (ctrl) combo = (MLCombo){ VK_ML_F11 }; // fullscreen
                 break;
             case UIKeyboardHIDUsageKeyboardLeftArrow:
-                combo = (MLCombo){ VK_ML_HOME, .shift = shift }; // line start
+                combo = alt ? (MLCombo){ VK_ML_TAB, .ctrl = YES, .shift = YES } : // previous tab
+                    (MLCombo){ VK_ML_HOME, .shift = shift }; // line start
                 break;
             case UIKeyboardHIDUsageKeyboardRightArrow:
-                combo = (MLCombo){ VK_ML_END, .shift = shift }; // line end
+                combo = alt ? (MLCombo){ VK_ML_TAB, .ctrl = YES } : // next tab
+                    (MLCombo){ VK_ML_END, .shift = shift }; // line end
+                break;
+            case UIKeyboardHIDUsageKeyboardOpenBracket:
+                if (shift) combo = (MLCombo){ VK_ML_TAB, .ctrl = YES, .shift = YES }; // previous tab
+                break;
+            case UIKeyboardHIDUsageKeyboardCloseBracket:
+                if (shift) combo = (MLCombo){ VK_ML_TAB, .ctrl = YES }; // next tab
+                break;
+            case UIKeyboardHIDUsageKeyboardGraveAccentAndTilde:
+                // Next to Tab, for when the iPad keeps Control+Tab because the keys are swapped
+                combo = (MLCombo){ VK_ML_TAB, .ctrl = YES, .shift = shift };
                 break;
             case UIKeyboardHIDUsageKeyboardUpArrow:
                 combo = (MLCombo){ VK_ML_HOME, .ctrl = YES, .shift = shift }; // document start

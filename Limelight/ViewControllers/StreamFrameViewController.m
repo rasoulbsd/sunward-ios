@@ -1108,8 +1108,9 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
         _touchscreen = settings.absoluteTouchMode;
     }
     [_streamView setAbsoluteTouchMode:settings.absoluteTouchMode onscreenControls:[settings.onscreenControls integerValue]];
-    if (_streamView.videoScalingMode != (int)settings.videoScalingMode) {
-        _streamView.videoScalingMode = (int)settings.videoScalingMode;
+    int scalingMode = self.streamConfig.copiesMonitor ? (int)MLDisplayOptions.monitorScalingMode : (int)settings.videoScalingMode;
+    if (_streamView.videoScalingMode != scalingMode) {
+        _streamView.videoScalingMode = scalingMode;
     }
     [self setStatsOverlayVisible:settings.statsOverlay];
     [self updateStatusView];
@@ -1208,10 +1209,15 @@ static const CGFloat MIN_EXIT_SWIPE_DISTANCE = 100;
     int mode = (_streamView.videoScalingMode + 1) % (VIDEO_SCALING_STRETCH + 1);
     _streamView.videoScalingMode = mode;
     
-    DataManager* dataMan = [[DataManager alloc] init];
-    TemporarySettings* settings = [dataMan getSettings];
-    settings.videoScalingMode = (typeof(settings.videoScalingMode))mode;
-    [dataMan saveSettings:settings];
+    if (self.streamConfig.copiesMonitor) {
+        MLDisplayOptions.monitorScalingMode = mode;
+    }
+    else {
+        DataManager* dataMan = [[DataManager alloc] init];
+        TemporarySettings* settings = [dataMan getSettings];
+        settings.videoScalingMode = (typeof(settings.videoScalingMode))mode;
+        [dataMan saveSettings:settings];
+    }
     
     CGSize picture = CGSizeMake(self.streamConfig.width, self.streamConfig.height);
     [self showInputHint:[NSString stringWithFormat:@"%@ · %@", [MLDisplayOptions nameForScalingMode:mode],

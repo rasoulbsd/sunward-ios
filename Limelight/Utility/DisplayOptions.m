@@ -11,6 +11,7 @@
 #import <VideoToolbox/VideoToolbox.h>
 
 static NSString* const kDisplayScaleKey = @"ml.display.scale";
+static NSString* const kMonitorScalingKey = @"ml.display.monitorScaling";
 static NSString* const kDefaultsAppliedKey = @"ml.display.defaultsApplied";
 
 @implementation MLDisplayOptions
@@ -152,6 +153,23 @@ static NSString* const kDefaultsAppliedKey = @"ml.display.defaultsApplied";
         return [self displaySizeForWindow:window safeArea:settings.resolutionMode == RESOLUTION_MODE_SAFE_AREA scale:self.displayScale];
     }
     return CGSizeMake([settings.width integerValue], [settings.height integerValue]);
+}
+
++ (BOOL)copiesMonitor:(NSString*)appName {
+    return appName != nil && [appName caseInsensitiveCompare:@"Duplicate"] == NSOrderedSame;
+}
+
++ (CGSize)monitorSize {
+    return CGSizeMake(1920, 1080);
+}
+
++ (NSInteger)monitorScalingMode {
+    NSNumber* mode = [[NSUserDefaults standardUserDefaults] objectForKey:kMonitorScalingKey];
+    return mode != nil ? MAX(VIDEO_SCALING_FIT, MIN(VIDEO_SCALING_STRETCH, [mode integerValue])) : VIDEO_SCALING_STRETCH;
+}
+
++ (void)setMonitorScalingMode:(NSInteger)mode {
+    [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:kMonitorScalingKey];
 }
 
 // From Moonlight Qt:
