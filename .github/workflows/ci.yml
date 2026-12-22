@@ -17,7 +17,9 @@ permissions:
 jobs:
   keyboard:
     name: Keyboard shortcuts
-    runs-on: xcode-27
+    # Needs nothing from Xcode 27, and these machines are free sooner
+    runs-on: macos-26
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
