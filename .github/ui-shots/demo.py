@@ -18,28 +18,30 @@ demo = r"""
 - (void)showDemo:(NSString*)mode {
     [_discMan stopDiscovery];
     if ([mode isEqualToString:@"empty"]) { return; }
-    TemporaryHost* pc = [self demoHost:@"DESKTOP" state:StateOnline pair:PairStatePaired game:[mode isEqualToString:@"apps"] ? @"2" : @"0"];
+    BOOL store = [mode hasPrefix:@"store-"]; // For the App Store page
+    if (store) { mode = [mode substringFromIndex:6]; }
+    TemporaryHost* pc = [self demoHost:store ? @"Gaming PC" : @"DESKTOP" state:StateOnline pair:PairStatePaired game:[mode isEqualToString:@"apps"] ? @"2" : @"0"];
     if ([mode isEqualToString:@"hosts"] || [mode isEqualToString:@"one"]) {
         [hostList removeAllObjects];
         [hostList addObject:pc];
         if ([mode isEqualToString:@"hosts"]) {
             [hostList addObject:[self demoHost:@"Living room" state:StateOffline pair:PairStatePaired game:nil]];
-            [hostList addObject:[self demoHost:@"New PC" state:StateOnline pair:PairStateUnpaired game:nil]];
+            [hostList addObject:[self demoHost:store ? @"Office" : @"New PC" state:StateOnline pair:store ? PairStatePaired : PairStateUnpaired game:store ? @"0" : nil]];
         }
         [self updateHosts];
     }
     else if ([mode isEqualToString:@"apps"]) {
         NSMutableSet* apps = [NSMutableSet set];
-        NSArray* names = @[@"Stream only", @"Duplicate", @"Steam Big Picture", @"A game with a long name that needs two lines"];
+        NSArray* names = store ? @[@"Desktop", @"Extended screen", @"Games", @"Photo editing", @"Music"] : @[@"Stream only", @"Duplicate", @"Steam Big Picture", @"A game with a long name that needs two lines"];
         for (NSUInteger i = 0; i < names.count; i++) {
             TemporaryApp* app = [[TemporaryApp alloc] init];
             app.id = [NSString stringWithFormat:@"%d", (int)i + 1]; app.name = names[i]; app.host = pc;
             [apps addObject:app];
-            if (i < 2) {
+            if (store || i < 2) {
                 UIView* art = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 400)];
                 art.backgroundColor = MLCardColor();
                 MLPCSceneView* scene = [[MLPCSceneView alloc] initWithWidth:220];
-                [scene setSun:MLSunUp animated:NO];
+                [scene setSun:store && i % 2 ? MLSunOnLine : MLSunUp animated:NO];
                 scene.center = CGPointMake(150, 160);
                 [art addSubview:scene];
                 UIImage* image = [[[UIGraphicsImageRenderer alloc] initWithSize:art.bounds.size] imageWithActions:^(UIGraphicsImageRendererContext* c) { [art.layer renderInContext:c.CGContext]; }];
@@ -61,6 +63,9 @@ demo = r"""
     }
     else if ([mode isEqualToString:@"shortcuts"]) {
         [self presentViewController:[[MLSettingsNavigationController alloc] initWithRootViewController:[[ShortcutsViewController alloc] init]] animated:NO completion:nil];
+    }
+    else if ([mode isEqualToString:@"trackpad"]) {
+        [self presentViewController:[[MLSettingsNavigationController alloc] initWithRootViewController:[[NSClassFromString(@"MLTrackpadSettingsViewController") alloc] init]] animated:NO completion:nil];
     }
     else if ([mode isEqualToString:@"lock"]) {
         [self presentViewController:[SettingsViewController lockGuide] animated:NO completion:nil];

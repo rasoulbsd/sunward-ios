@@ -10,6 +10,12 @@ on:
       - .github/ui-shots/**
       - Limelight/**
   workflow_dispatch:
+    inputs:
+      set:
+        description: layout checks every page, store takes the App Store screenshots in the sizes Apple asks for
+        type: choice
+        options: [layout, store]
+        default: layout
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,8 +30,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [iPhone, iPad Air 11]
-    runs-on: xcode-27
+        kind: ${{ fromJSON(inputs.set == 'store' && '["iPhone Pro Max", "iPad Pro 13"]' || '["iPhone", "iPad Air 11"]') }}
+    runs-on: ${{ inputs.set == 'store' && 'macos-26' || 'xcode-27' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
@@ -48,6 +54,7 @@ jobs:
         timeout-minutes: 30
         env:
           KIND: ${{ matrix.kind }}
+          MODES: ${{ inputs.set == 'store' && 'store-hosts store-apps trackpad shortcuts settings' || 'empty one hosts apps settings menu setup lock shortcuts trackpad' }}
         run: |
           lim() { perl -e 'alarm shift; exec @ARGV' ${LIM:-40} "$@" || echo "slow/failed: $*" >&2; }
           APP=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
@@ -71,7 +78,8 @@ jobs:
           mkdir -p shots; N=$(echo $KIND | tr -d ' ')
           start() { SIMCTL_CHILD_SUNWARD_DEMO=$1 lim xcrun simctl launch --terminate-running-process $U $ID -ml.setup.offered YES >/dev/null; }
           LIM=120 start empty; sleep 60
-          for M in empty one hosts apps settings menu setup lock shortcuts; do
+          lim xcrun simctl status_bar $U override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          for M in $MODES; do
             start $M; sleep 14; lim xcrun simctl io $U screenshot "shots/$N-$M.png" >/dev/null 2>&1 || true
           done
           ls -la shots
