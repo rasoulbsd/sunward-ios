@@ -16,9 +16,14 @@ on:
         type: choice
         options: [layout, store]
         default: layout
+      machine:
+        description: which GitHub Mac to use, for when one kind is short
+        type: choice
+        options: [xcode-27, macos-26, macos-15]
+        default: xcode-27
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.machine }}
   cancel-in-progress: true
 
 permissions:
@@ -31,12 +36,15 @@ jobs:
       fail-fast: false
       matrix:
         kind: ${{ fromJSON(inputs.set == 'store' && '["iPhone Pro Max", "iPad Pro 13"]' || '["iPhone", "iPad Air 11"]') }}
-    runs-on: ${{ inputs.set == 'store' && 'macos-26' || 'xcode-27' }}
+    runs-on: ${{ inputs.machine || 'xcode-27' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Choose Xcode 26 where an older one is the default
+        if: inputs.machine == 'macos-15'
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
       - run: python3 setup-deps.py
       - uses: actions/setup-go@v6
         with:
