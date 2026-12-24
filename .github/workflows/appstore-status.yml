@@ -8,6 +8,7 @@ on:
     paths:
       - .github/workflows/appstore-status.yml
       - .github/scripts/appstore_status.py
+      - .github/scripts/appstore_state.py
   workflow_dispatch:
 
 permissions:
@@ -28,4 +29,6 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 .github/scripts/appstore_status.py
+        run: |
+          python3 .github/scripts/appstore_status.py
+          python3 .github/scripts/appstore_state.py
