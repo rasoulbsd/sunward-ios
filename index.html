@@ -3,29 +3,65 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sunward: stream your PC to iPhone and iPad</title>
-<meta name="description" content="A client for Sunshine servers on iPhone and iPad.">
+<title>Sunward: your PC on iPhone and iPad</title>
+<meta name="description" content="Use your own PC from an iPhone or iPad. Sunward streams its games, apps and desktop from a free Sunshine server.">
+<meta name="theme-color" content="#141415">
+<meta property="og:title" content="Sunward: your PC on iPhone and iPad">
+<meta property="og:description" content="Use your own PC from an iPhone or iPad. Sunward streams its games, apps and desktop from a free Sunshine server.">
+<meta property="og:image" content="https://sunward.angrydevs.ca/icon.png">
+<meta property="og:url" content="https://sunward.angrydevs.ca/">
+<link rel="canonical" href="https://sunward.angrydevs.ca/">
 <link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="home">
 <header>
-<a class="brand" href="./"><img src="icon.png" alt="">Sunward</a>
-<nav><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/rasoulbsd/sunward-ios/tree/redesign">Source code</a></nav>
+<a class="brand" href="./"><img src="icon.png" alt="" width="40" height="40">Sunward</a>
+<nav><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/rasoulbsd/sunward-ios">Source code</a></nav>
 </header>
 <main>
+<section class="hero">
+<div>
 <h1>Your PC, on your iPhone and iPad</h1>
-<p>Sunward connects to a computer running <a href="https://github.com/LizardByte/Sunshine">Sunshine</a> and streams its games, apps and desktop to your device.</p>
-<ul>
-<li>Finds PCs on your network, or add one by IP address</li>
-<li>Trackpad mode with tap to click, two-finger scrolling, pinch to zoom, and three- and four-finger swipes you can set yourself</li>
-<li>On iPad with a keyboard and trackpad, keeps the pointer inside the stream until you release it</li>
-<li>Sends common Mac shortcuts as their Windows equivalents</li>
-<li>Works with game controllers, on-screen controls and touch</li>
-</ul>
-<p>You need your own computer with Sunshine installed. Sunward includes no games and no cloud gaming service.</p>
-<p><a href="support.html">Set it up or get help</a></p>
+<p class="lead">Sunward streams the games, apps and desktop of your own computer, at home or away. Free, with no account and no ads.</p>
+<p class="status">Coming to the App Store</p>
+<p><a href="support.html">How to set it up</a></p>
+</div>
+<svg class="scene" viewBox="0 0 240 158" role="img" aria-label="A computer screen showing the sun above the sea">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E3440"/><stop offset=".45" stop-color="#71504F"/><stop offset=".8" stop-color="#CF7A42"/><stop offset="1" stop-color="#EDA552"/></linearGradient>
+<clipPath id="screen"><rect x="6" y="6" width="228" height="126" rx="5"/></clipPath><clipPath id="above"><rect x="6" y="6" width="228" height="86"/></clipPath></defs>
+<path d="M106 136h28l3 18h-34z" fill="#2B2B2E"/><rect x="80" y="152" width="80" height="6" rx="3" fill="#38383C"/>
+<rect x=".5" y=".5" width="239" height="137" rx="10.5" fill="#0B0B0C" stroke="#3A3A3E"/>
+<g clip-path="url(#screen)"><rect x="6" y="6" width="228" height="86" fill="url(#sky)"/>
+<g clip-path="url(#above)"><circle class="sun" cx="152" cy="62" r="19" fill="#FFD596"/></g>
+<rect x="6" y="92" width="228" height="40" fill="#33251F"/>
+<path class="glint" d="M128 98h48M136 105h32M132 112h30M144 119h18M148 126h10" stroke="#EDA552" stroke-width="2" stroke-linecap="round"/>
+<path d="M6 92h228" stroke="#EDEDED" stroke-opacity=".35"/></g></svg>
+</section>
+<figure class="shots">
+<img src="shots/pcs.png" width="1311" height="603" alt="Sunward's list of PCs, one online and one offline">
+<img src="shots/shortcuts.png" width="1311" height="603" alt="The Keyboard shortcuts page in Sunward's settings" loading="lazy">
+</figure>
+<section>
+<h2>Feels like the device you're holding</h2>
+<dl class="features">
+<div><dt>Touch</dt><dd>Tap to click, scroll with one finger, hold for a right click, and pinch to zoom the picture.</dd></div>
+<div><dt>Trackpad</dt><dd>The whole screen can work like a laptop trackpad, with two-finger scrolling and three- and four-finger swipes you choose.</dd></div>
+<div><dt>Keyboard</dt><dd>Mac shortcuts do what you expect on Windows. Change the keys of any shortcut, or turn it off.</dd></div>
+<div><dt>Controllers</dt><dd>Play with a game controller, or with the buttons on the screen.</dd></div>
+<div><dt>Your screen's own shape</dt><dd>Sunward asks the PC for a picture in the size of your iPhone or iPad.</dd></div>
+<div><dt>Away from home</dt><dd>Reach your PC through your own Tailscale network, built into the app.</dd></div>
+</dl>
+</section>
+<section>
+<h2>What you need</h2>
+<p>A computer of your own running <a href="https://github.com/LizardByte/Sunshine">Sunshine</a>, a free and open-source streaming server. Sunward includes no games and doesn't connect to any cloud gaming service.</p>
+</section>
 </main>
-<footer>Sunward is free software under the <a href="https://github.com/rasoulbsd/sunward-ios/blob/redesign/LICENSE.txt">GNU GPL v3</a>, based on <a href="https://github.com/moonlight-stream/moonlight-ios">Moonlight for iOS</a>. It is an independent project, not affiliated with or endorsed by Moonlight, LizardByte or NVIDIA.</footer>
+<footer>
+<p>Questions? <a href="mailto:sunward@angrydevs.ca">sunward@angrydevs.ca</a></p>
+<p>Sunward is free software under the <a href="https://github.com/rasoulbsd/sunward-ios/blob/redesign/LICENSE.txt">GNU GPL v3</a>, based on <a href="https://github.com/moonlight-stream/moonlight-ios">Moonlight for iOS</a>. It is an independent project, not affiliated with or endorsed by Moonlight, LizardByte or NVIDIA. iPhone and iPad are trademarks of Apple Inc.</p>
+</footer>
 </body>
 </html>

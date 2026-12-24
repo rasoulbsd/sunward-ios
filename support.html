@@ -4,17 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sunward support</title>
-<meta name="description" content="Set up Sunward, fix common problems, and contact the developer.">
+<meta name="description" content="Set up Sunward, fix common problems, and contact support.">
+<meta name="theme-color" content="#141415">
+<meta property="og:title" content="Sunward support">
+<meta property="og:description" content="Set up Sunward, fix common problems, and contact support.">
+<meta property="og:image" content="https://sunward.angrydevs.ca/icon.png">
+<meta property="og:url" content="https://sunward.angrydevs.ca/support.html">
+<link rel="canonical" href="https://sunward.angrydevs.ca/support.html">
 <link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-<a class="brand" href="./"><img src="icon.png" alt="">Sunward</a>
-<nav><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/rasoulbsd/sunward-ios/tree/redesign">Source code</a></nav>
+<a class="brand" href="./"><img src="icon.png" alt="" width="40" height="40">Sunward</a>
+<nav><a href="support.html" aria-current="page">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/rasoulbsd/sunward-ios">Source code</a></nav>
 </header>
 <main>
 <h1>Support</h1>
+<p class="lead">Email <a href="mailto:sunward@angrydevs.ca">sunward@angrydevs.ca</a> with a question or a problem.</p>
 <h2>Set up</h2>
 <ol>
 <li>Install <a href="https://github.com/LizardByte/Sunshine/releases">Sunshine</a> on your PC and open its settings page at <code>https://localhost:47990</code>.</li>
@@ -23,27 +31,42 @@
 <li>Tap an app, or Desktop, to start streaming.</li>
 </ol>
 <h2>End the stream</h2>
-<p>Swipe in from the left edge of the screen, or press Cmd+Option+Q on a keyboard.</p>
+<p>Open the round menu and tap End stream, or press Cmd+Option+Q on a keyboard.</p>
+<h2>Touching the screen</h2>
+<div class="table"><table>
+<tr><th>Tap</th><td>Click</td></tr>
+<tr><th>Move one finger</th><td>Scroll</td></tr>
+<tr><th>Press and hold</th><td>Right click</td></tr>
+<tr><th>Pinch</th><td>Zoom the picture</td></tr>
+</table></div>
+<p>To drag with one finger and scroll with two, or to use the whole screen as a trackpad, open Settings and choose Touching the screen.</p>
 <h2>Keyboard and trackpad on iPad</h2>
 <div class="table"><table>
 <tr><th>Ctrl+Option+Shift+Z</th><td>Releases the mouse and keyboard to the iPad, or captures them again</td></tr>
+<tr><th>Ctrl+Option+Shift+H</th><td>Lets go of the mouse and keyboard, so you can leave for another app</td></tr>
 <tr><th>Cmd+Option+Q</th><td>Ends the stream</td></tr>
+<tr><th>Option + two-finger swipe</th><td>Switches desktops or opens Task View on the PC</td></tr>
 </table></div>
-<p>Gestures and Mac shortcuts are in Settings, under Trackpad &amp; Keyboard. iPadOS keeps some shortcuts and gestures for itself, and no app can take those over.</p>
+<p>The full list is in Settings, under Keyboard shortcuts. You can change the keys or turn a shortcut off, separately on each device. iPadOS keeps some shortcuts and gestures for itself, and no app can take those over.</p>
 <h2>Using other apps while you stream</h2>
 <p>The stream stays connected when you switch apps, and the PC can keep showing in a small floating window. Change this in Settings, under When you switch apps. A stream that nobody sees ends after 30 minutes, unless you choose another time.</p>
 <h2>Cmd+Tab on the PC</h2>
-<p>iPadOS keeps Cmd+Tab and Cmd+Space for itself. Settings, Cmd+Tab on the PC, explains how to swap two keys so they reach the PC. Guided Access, also explained in Settings, locks the whole iPad to Sunward.</p>
+<p>iPadOS keeps Cmd+Tab and Cmd+Space for itself. Settings, Cmd+Tab on the PC, explains how to swap two keys so they reach the PC. Guided Access, also explained in Settings, locks the whole iPad to Sunward. To unlock it, press the top button three times quickly, enter your passcode, and tap End.</p>
 <h2>Common problems</h2>
 <ul>
 <li><strong>The PC doesn't appear.</strong> Check that Sunward is turned on in iOS Settings, Privacy &amp; Security, Local Network, and that both devices are on the same network.</li>
 <li><strong>It can't connect.</strong> Check that Sunshine is running and that the PC's firewall allows it.</li>
 <li><strong>Away from home.</strong> Install <a href="https://tailscale.com/download">Tailscale</a> on the PC, then turn on Tailscale in Sunward's settings and add the PC from the list. Another VPN works too: add the PC by its VPN address.</li>
+<li><strong>There are black bars around the picture.</strong> The PC is sending a screen with another shape. In Settings, set Shape to match your device, or choose another Picture fit in the round menu.</li>
 <li><strong>The picture stutters.</strong> Lower the bitrate or resolution in Settings, and connect the PC by cable if you can.</li>
 </ul>
 <h2>Contact</h2>
-<p>Report a problem or ask a question on the <a href="https://github.com/rasoulbsd/sunward-ios/issues">Sunward issues page</a>. Include your device, its iOS version and what you were doing. Issues are public, so leave out IP addresses and other private details.</p>
+<p>Write to <a href="mailto:sunward@angrydevs.ca">sunward@angrydevs.ca</a>. Include your device, its iOS or iPadOS version, and what you were doing when the problem happened.</p>
+<p>You can also use the <a href="https://github.com/rasoulbsd/sunward-ios/issues">issues page on GitHub</a>. Issues are public, so leave out IP addresses and other private details.</p>
 </main>
-<footer>Sunward is free software under the <a href="https://github.com/rasoulbsd/sunward-ios/blob/redesign/LICENSE.txt">GNU GPL v3</a>, based on <a href="https://github.com/moonlight-stream/moonlight-ios">Moonlight for iOS</a>. It is an independent project, not affiliated with or endorsed by Moonlight, LizardByte or NVIDIA.</footer>
+<footer>
+<p>Questions? <a href="mailto:sunward@angrydevs.ca">sunward@angrydevs.ca</a></p>
+<p>Sunward is free software under the <a href="https://github.com/rasoulbsd/sunward-ios/blob/redesign/LICENSE.txt">GNU GPL v3</a>, based on <a href="https://github.com/moonlight-stream/moonlight-ios">Moonlight for iOS</a>. It is an independent project, not affiliated with or endorsed by Moonlight, LizardByte or NVIDIA. iPhone and iPad are trademarks of Apple Inc.</p>
+</footer>
 </body>
 </html>
