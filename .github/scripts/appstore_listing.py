@@ -1,6 +1,7 @@
 """Fills in the App Store page from .github/appstore. It never submits the app for review.
 
-Contact details for App Review are not in this public repository: enter those in App Store Connect.
+Contact details for App Review are not in this public repository. They're copied from the seller's other
+app in the same account (REVIEW_CONTACT_FROM), and never printed.
 """
 import glob, hashlib, sys
 sys.argv = sys.argv[:1]
@@ -50,16 +51,25 @@ FREQUENCY = ("alcoholTobaccoOrDrugUseOrReferences contests gamblingSimulated gun
 age = get("appInfos/%s/ageRatingDeclaration" % info)["data"]["id"]
 patch("ageRatingDeclarations", age, {**{k: False for k in YES_NO}, **{k: "NONE" for k in FREQUENCY}})
 
-# Every country
+# Every country outside the EU, which first needs the seller's trader declaration in App Store Connect
+EU = "AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE".split()
 if not send("GET", "apps/%s/appAvailabilityV2" % aid, quiet=True):
     countries = [t["id"] for t in get("territories", limit=200)["data"]]
     if send("POST", "v2/appAvailabilities", {
             "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
                 "app": {"data": {"type": "apps", "id": aid}},
                 "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in countries]}}},
-            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": True},
+            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": c not in EU},
                           "relationships": {"territory": {"data": {"type": "territories", "id": c}}}} for c in countries]}):
         print("ok available in", len(countries), "countries")
+else:
+    changed = 0
+    page = send("GET", "v2/appAvailabilities/%s/territoryAvailabilities?include=territory&limit=200" % aid)
+    for row in page["data"]:
+        wanted = row["relationships"]["territory"]["data"]["id"] not in EU
+        if row["attributes"]["available"] != wanted:
+            changed += bool(send("PATCH", "territoryAvailabilities/" + row["id"], {"data": {"type": "territoryAvailabilities", "id": row["id"], "attributes": {"available": wanted}}}))
+    print("ok countries: %d changed, %d in the store" % (changed, sum(r["relationships"]["territory"]["data"]["id"] not in EU for r in page["data"])))
 # Free
 prices = send("GET", "appPriceSchedules/%s/manualPrices?include=appPricePoint" % aid, quiet=True) or {}
 if not prices.get("data"):
@@ -76,20 +86,26 @@ else:
     print("price already set:", [p["attributes"]["customerPrice"] for p in prices.get("included", []) if p["type"] == "appPricePoints"])
 
 version = get("apps/%s/appStoreVersions" % aid)["data"][0]["id"]
-patch("appStoreVersions", version, {"versionString": VERSION, "copyright": "2026 Rasoul Bousaeedi; portions by the Moonlight contributors"})
+patch("appStoreVersions", version, {"versionString": VERSION, "copyright": "2026 Rasool Bousaeidi; portions by the Moonlight contributors"})
 builds = [b for b in get("builds", **{"filter[app]": aid, "limit": 5, "sort": "-uploadedDate"})["data"] if b["attributes"]["processingState"] == "VALID"]
 patch("appStoreVersions", version, relationships={"build": ("builds", builds[0]["id"])})
 print("build", builds[0]["attributes"]["version"])
 
 review = {"notes": text("review-notes.txt"), "demoAccountRequired": False}
 detail = (send("GET", "appStoreVersions/%s/appStoreReviewDetail" % version, quiet=True) or {}).get("data")
-if detail and detail["attributes"]["notes"] == review["notes"]:
-    print("same review notes")
-elif detail: # Works once the contact details are filled in
+CONTACT = ("contactFirstName", "contactLastName", "contactPhone")
+if not (detail and detail["attributes"].get("contactPhone")):
+    for other in get("apps", **{"filter[bundleId]": os.environ.get("REVIEW_CONTACT_FROM", "-")})["data"]:
+        for v in get("apps/%s/appStoreVersions" % other["id"])["data"]:
+            found = (send("GET", "appStoreVersions/%s/appStoreReviewDetail" % v["id"], quiet=True) or {}).get("data")
+            if found and found["attributes"].get("contactPhone") and found["attributes"].get("contactLastName") == "Bousaeidi":
+                review.update({k: found["attributes"][k] for k in CONTACT}, contactEmail="sunward@angrydevs.ca")
+                break
+if detail:
     patch("appStoreReviewDetails", detail["id"], review)
-elif send("POST", "appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": review,
-          "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}}):
-    print("ok review notes")
+else:
+    send("POST", "appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": review,
+         "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}})
 
 local = get("appStoreVersions/%s/appStoreVersionLocalizations" % version)["data"][0]["id"]
 patch("appStoreVersionLocalizations", local, {
