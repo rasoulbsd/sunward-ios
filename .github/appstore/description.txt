@@ -1,0 +1,22 @@
+Sunward is a client for Sunshine, the free and open-source streaming server. Connect to your own PC and use its games, apps and desktop on iPhone and iPad.
+
+TOUCH, TRACKPAD OR KEYBOARD
+• Touch: tap to click, scroll with one finger, hold for a right click, pinch to zoom the picture
+• Trackpad: the whole screen works like a laptop trackpad, with momentum scrolling and three- and four-finger swipes you choose
+• iPad with a keyboard and trackpad: the mouse and keyboard stay in the stream until you release them
+• Mac shortcuts are sent as their Windows equivalents, such as Cmd+C as Ctrl+C. Change the keys of any shortcut, or turn it off
+• Game controllers and on-screen controls
+
+YOUR PC, YOUR WAY
+• Finds PCs on your network, or add one by its address
+• Asks the PC for a picture in the shape and resolution of your screen
+• Stays connected while you use another app, with the PC in a small floating window if you like
+• Built-in Tailscale, to reach your PC through your own private network when you're away
+
+PRIVATE
+No account, no ads, no analytics and no tracking.
+
+WHAT YOU NEED
+Your own computer running Sunshine. Sunward includes no games and does not connect to any cloud gaming service.
+
+Sunward is free software under the GNU GPL v3, based on Moonlight for iOS. It is an independent project, not affiliated with or endorsed by Moonlight, LizardByte or NVIDIA. The source code is on the project's website.

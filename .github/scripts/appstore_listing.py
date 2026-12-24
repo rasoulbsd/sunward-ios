@@ -1,0 +1,101 @@
+"""Fills in the App Store page from .github/appstore. It never submits the app for review.
+
+Contact details for App Review are not in this public repository: enter those in App Store Connect.
+"""
+import glob, hashlib, sys
+sys.argv = sys.argv[:1]
+exec(open(".github/scripts/appstore_status.py").read().split("def uploads()")[0])
+
+SITE = "https://sunward.angrydevs.ca/"
+VERSION = "9.0.2"
+text = lambda name: open(".github/appstore/" + name).read().strip()
+failed = []
+
+def send(method, path, body=None, quiet=False):
+    url = path if path.startswith("http") else "https://api.appstoreconnect.apple.com/" + (path if path.startswith("v2/") else "v1/" + path)
+    request = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None,
+                                     headers={"Authorization": "Bearer " + token(), "Content-Type": "application/json"})
+    try:
+        answer = urllib.request.urlopen(request, timeout=60).read()
+        return json.loads(answer) if answer else {}
+    except urllib.error.HTTPError as error:
+        details = "; ".join(e.get("detail", "") for e in json.loads(error.read() or b"{}").get("errors", []))
+        if not quiet:
+            failed.append(path)
+            print("FAILED", method, path, error.code, details[:600])
+        return None
+
+def patch(kind, item, attributes=None, relationships=None, **more):
+    data = {"type": kind, "id": item}
+    if attributes: data["attributes"] = attributes
+    if relationships: data["relationships"] = {k: {"data": {"type": t, "id": i}} for k, (t, i) in relationships.items()}
+    done = send("PATCH", "%s/%s" % (kind, item), {"data": data}, **more)
+    if done: print("ok", kind, ", ".join((attributes or relationships).keys()))
+    return done
+
+aid = app["id"]
+patch("apps", aid, {"contentRightsDeclaration": "DOES_NOT_USE_THIRD_PARTY_CONTENT"})
+
+info = get("apps/%s/appInfos" % aid)["data"][0]["id"]
+patch("appInfos", info, relationships={"primaryCategory": ("appCategories", "UTILITIES"), "secondaryCategory": ("appCategories", "ENTERTAINMENT")})
+for l in get("appInfos/%s/appInfoLocalizations" % info)["data"]:
+    patch("appInfoLocalizations", l["id"], {"subtitle": "Stream your PC from Sunshine", "privacyPolicyUrl": SITE + "privacy.html"})
+
+# Nothing in the app itself is age-sensitive. Each answer is either a yes/no or a frequency.
+age = get("appInfos/%s/ageRatingDeclaration" % info)["data"]
+skip = {"kidsAgeBand", "developerAgeRatingInfoUrl"}
+answers = {}
+for key, value in age["attributes"].items():
+    if value is None and key not in skip:
+        for answer in (False, "NONE"):
+            if patch("ageRatingDeclarations", age["id"], {key: answer}, quiet=True):
+                break
+        else:
+            print("not answered:", key)
+
+version = get("apps/%s/appStoreVersions" % aid)["data"][0]["id"]
+patch("appStoreVersions", version, {"versionString": VERSION, "copyright": "2026 Rasoul Bousaeedi; portions by the Moonlight contributors"})
+builds = [b for b in get("builds", **{"filter[app]": aid, "limit": 5, "sort": "-uploadedDate"})["data"] if b["attributes"]["processingState"] == "VALID"]
+patch("appStoreVersions", version, relationships={"build": ("builds", builds[0]["id"])})
+print("build", builds[0]["attributes"]["version"])
+
+review = {"notes": text("review-notes.txt"), "demoAccountRequired": False}
+detail = (send("GET", "appStoreVersions/%s/appStoreReviewDetail" % version, quiet=True) or {}).get("data")
+if detail:
+    patch("appStoreReviewDetails", detail["id"], review)
+elif send("POST", "appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": review,
+          "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}}):
+    print("ok review notes")
+
+local = get("appStoreVersions/%s/appStoreVersionLocalizations" % version)["data"][0]["id"]
+patch("appStoreVersionLocalizations", local, {
+    "description": text("description.txt"),
+    "keywords": "sunshine,game streaming,remote desktop,pc games,stream,controller,trackpad,keyboard,low latency,host",
+    "promotionalText": "Use your own PC from your iPhone or iPad: games, apps and the whole desktop. Connect to your Sunshine server at home or over your private network.",
+    "supportUrl": SITE + "support.html", "marketingUrl": SITE})
+
+# Screenshots: replaced only when this folder has some
+sets = {s["attributes"]["screenshotDisplayType"]: s["id"] for s in get("appStoreVersionLocalizations/%s/appScreenshotSets" % local)["data"]}
+for kind, folder in (("APP_IPHONE_67", "iphone"), ("APP_IPAD_PRO_3GEN_129", "ipad")):
+    files = sorted(glob.glob(".github/appstore/screenshots/%s/*.png" % folder))
+    if not files: continue
+    if kind not in sets:
+        made = send("POST", "appScreenshotSets", {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": kind},
+                    "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": local}}}}})
+        if not made: continue
+        sets[kind] = made["data"]["id"]
+    old = {s["attributes"]["sourceFileChecksum"]: s["id"] for s in get("appScreenshotSets/%s/appScreenshots" % sets[kind])["data"]}
+    images = {f: open(f, "rb").read() for f in files}
+    if [hashlib.md5(i).hexdigest() for i in images.values()] == list(old):
+        print("same screenshots", folder); continue
+    for shot in old.values(): send("DELETE", "appScreenshots/" + shot)
+    for name, image in images.items():
+        made = send("POST", "appScreenshots", {"data": {"type": "appScreenshots", "attributes": {"fileName": os.path.basename(name), "fileSize": len(image)},
+                    "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": sets[kind]}}}}})
+        if not made: continue
+        for op in made["data"]["attributes"]["uploadOperations"]:
+            part = image[op["offset"]:op["offset"] + op["length"]]
+            urllib.request.urlopen(urllib.request.Request(op["url"], method=op["method"], data=part, headers={h["name"]: h["value"] for h in op["requestHeaders"]}), timeout=60)
+        patch("appScreenshots", made["data"]["id"], {"uploaded": True, "sourceFileChecksum": hashlib.md5(image).hexdigest()})
+
+sys.exit("Not everything was saved" if failed else 0)

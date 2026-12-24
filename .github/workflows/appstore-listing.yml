@@ -1,0 +1,36 @@
+name: App Store listing
+
+# Fills in the App Store page from .github/appstore. Submitting for review stays a manual step.
+
+on:
+  push:
+    branches:
+      - appstore-listing
+    paths:
+      - .github/workflows/appstore-listing.yml
+      - .github/scripts/appstore_listing.py
+      - .github/appstore/**
+  workflow_dispatch:
+
+concurrency:
+  group: appstore-listing
+
+permissions:
+  contents: read
+
+jobs:
+  listing:
+    name: Fill in the page
+    if: vars.APP_BUNDLE_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 .github/scripts/appstore_listing.py
+      - if: always()
+        run: python3 .github/scripts/appstore_state.py

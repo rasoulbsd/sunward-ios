@@ -1,0 +1,17 @@
+Sunward is a remote streaming client, like a remote desktop app. It needs a computer running Sunshine (free, open source: https://github.com/LizardByte/Sunshine), so without one it shows only the PC list and settings. No account or login is needed.
+
+To test it:
+1. Install Sunshine on a Windows, Linux or Mac computer and set its username and password at https://localhost:47990.
+2. Open Sunward on the same network, allow local network access, and tap the computer.
+3. Enter the PIN shown by Sunward on Sunshine's PIN page.
+4. Tap Desktop. To end the stream, open the round menu and tap End stream, or press Cmd+Option+Q.
+
+Relationship to Moonlight: Sunward is based on the open-source Moonlight for iOS (GPL v3 with an App Store distribution exception), which is credited in the description. Its source is at https://github.com/rasoulbsd/sunward-ios. It is a different app with its own interface and features: configurable trackpad and touch gestures, keyboard shortcuts that can be changed, translation of Mac shortcuts to Windows, a built-in Tailscale connection and Picture in Picture.
+
+Background audio: the sound of the user's computer keeps playing when they switch to another app, and the video can continue in Picture in Picture. To see it, start a stream of a computer that is playing sound and go to the Home Screen. The user can turn this off in Settings, under "When you switch apps".
+
+Tailscale is optional and off by default. It connects to the user's own computers with the open-source tsnet library, inside this app only. It is not a system-wide VPN.
+
+Camera and Bluetooth: the app uses neither. The purpose strings are there because the bundled SDL3 audio library references those APIs.
+
+Local network access is used to find and connect to the user's own computer. HTTP is allowed because Sunshine's local pairing interface uses it.
