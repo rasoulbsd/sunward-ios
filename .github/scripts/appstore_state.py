@@ -15,7 +15,7 @@ for info in attrs("apps/%s/appInfos" % app["id"]):
     for l in attrs("appInfos/%s/appInfoLocalizations" % info["id"]):
         print("  ", l["attributes"])
     for a in attrs("appInfos/%s/ageRatingDeclaration" % info["id"]):
-        print("   age:", a["attributes"])
+        print("   age: %d answered, not answered:" % sum(x is not None for x in a["attributes"].values()), [k for k, x in a["attributes"].items() if x is None])
 for v in attrs("apps/%s/appStoreVersions" % app["id"]):
     a = v["attributes"]
     print("version:", a["platform"], a["versionString"], a.get("appVersionState"), a.get("copyright"), a.get("releaseType"))

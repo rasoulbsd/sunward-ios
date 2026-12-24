@@ -41,17 +41,27 @@ patch("appInfos", info, relationships={"primaryCategory": ("appCategories", "UTI
 for l in get("appInfos/%s/appInfoLocalizations" % info)["data"]:
     patch("appInfoLocalizations", l["id"], {"subtitle": "Stream your PC from Sunshine", "privacyPolicyUrl": SITE + "privacy.html"})
 
-# Nothing in the app itself is age-sensitive. Each answer is either a yes/no or a frequency.
-age = get("appInfos/%s/ageRatingDeclaration" % info)["data"]
-skip = {"kidsAgeBand", "developerAgeRatingInfoUrl"}
-answers = {}
-for key, value in age["attributes"].items():
-    if value is None and key not in skip:
-        for answer in (False, "NONE"):
-            if patch("ageRatingDeclarations", age["id"], {key: answer}, quiet=True):
-                break
-        else:
-            print("not answered:", key)
+# Nothing in the app itself is age-sensitive. Apple wants all the answers at once.
+YES_NO = ("advertising datingAndRelationships gambling healthOrWellnessTopics lootBox messagingAndChat parentalControls ageAssurance "
+          "sharedLocation socialMedia socialMediaAgeRestricted unrestrictedWebAccess userGeneratedContent").split()
+FREQUENCY = ("alcoholTobaccoOrDrugUseOrReferences contests gamblingSimulated gunsOrOtherWeapons medicalOrTreatmentInformation profanityOrCrudeHumor "
+             "sexualContentGraphicAndNudity sexualContentOrNudity horrorOrFearThemes matureOrSuggestiveThemes violenceCartoonOrFantasy "
+             "violenceRealisticProlongedGraphicOrSadistic violenceRealistic").split()
+age = get("appInfos/%s/ageRatingDeclaration" % info)["data"]["id"]
+patch("ageRatingDeclarations", age, {**{k: False for k in YES_NO}, **{k: "NONE" for k in FREQUENCY}})
+
+# Every country
+if not send("GET", "apps/%s/appAvailabilityV2" % aid, quiet=True):
+    countries = [t["id"] for t in get("territories", limit=200)["data"]]
+    if send("POST", "v2/appAvailabilities", {
+            "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
+                "app": {"data": {"type": "apps", "id": aid}},
+                "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in countries]}}},
+            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": True},
+                          "relationships": {"territory": {"data": {"type": "territories", "id": c}}}} for c in countries]}):
+        print("ok available in", len(countries), "countries")
+for p in get("appPriceSchedules/%s/manualPrices" % aid, include="appPricePoint")["included"]:
+    print("price", p["attributes"].get("customerPrice"))
 
 version = get("apps/%s/appStoreVersions" % aid)["data"][0]["id"]
 patch("appStoreVersions", version, {"versionString": VERSION, "copyright": "2026 Rasoul Bousaeedi; portions by the Moonlight contributors"})
