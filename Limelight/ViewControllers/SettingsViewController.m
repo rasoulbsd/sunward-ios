@@ -1297,8 +1297,8 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     NSDictionary* info = [NSBundle mainBundle].infoDictionary;
     [sections addObject:
         [self sectionWithTitle:@"About" footer:[NSString stringWithFormat:@"Sunward %@ (%@)", info[@"CFBundleShortVersionString"], info[@"CFBundleVersion"]] rows:@[
-            [self linkWithTitle:@"Help" symbol:@"questionmark" url:@"https://rasoulbsd.github.io/sunward-ios/support.html"],
-            [self linkWithTitle:@"Privacy policy" symbol:@"hand.raised" url:@"https://rasoulbsd.github.io/sunward-ios/privacy.html"],
+            [self linkWithTitle:@"Help" symbol:@"questionmark" url:@"https://sunward.angrydevs.ca/support.html"],
+            [self linkWithTitle:@"Privacy policy" symbol:@"hand.raised" url:@"https://sunward.angrydevs.ca/privacy.html"],
             [self linkWithTitle:@"Source code and license" symbol:@"chevron.left.forwardslash.chevron.right" url:@"https://github.com/rasoulbsd/sunward-ios/tree/redesign"],
         ]]];
     return sections;
