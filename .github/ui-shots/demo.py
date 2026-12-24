@@ -20,6 +20,18 @@ demo = r"""
     if ([mode isEqualToString:@"empty"]) { return; }
     BOOL store = [mode hasPrefix:@"store-"]; // For the App Store page
     if (store) { mode = [mode substringFromIndex:6]; }
+    // The simulator's own screenshots of an iPad are upright, with black bars around this landscape app
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 7 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        UIWindow* window = self.view.window;
+        UIGraphicsImageRendererFormat* format = [UIGraphicsImageRendererFormat preferredFormat];
+        format.opaque = YES;
+        format.preferredRange = UIGraphicsImageRendererFormatRangeStandard;
+        UIImage* image = [[[UIGraphicsImageRenderer alloc] initWithSize:window.bounds.size format:format] imageWithActions:^(UIGraphicsImageRendererContext* c) {
+            [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:YES];
+        }];
+        NSString* folder = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
+        [UIImagePNGRepresentation(image) writeToFile:[folder stringByAppendingPathComponent:@"shot.png"] atomically:YES];
+    });
     TemporaryHost* pc = [self demoHost:store ? @"Gaming PC" : @"DESKTOP" state:StateOnline pair:PairStatePaired game:[mode isEqualToString:@"apps"] ? @"2" : @"0"];
     if ([mode isEqualToString:@"hosts"] || [mode isEqualToString:@"one"]) {
         [hostList removeAllObjects];

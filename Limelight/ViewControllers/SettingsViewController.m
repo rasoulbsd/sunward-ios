@@ -931,6 +931,12 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     return self;
 }
 
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    // On iPad the Done button takes its color from here instead of the bar
+    self.view.tintColor = MLAccentColor();
+}
+
 - (void)viewDidDisappear:(BOOL)animated {
     [super viewDidDisappear:animated];
     if (self.isBeingDismissed && _closed != nil) {
