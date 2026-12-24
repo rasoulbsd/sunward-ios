@@ -330,6 +330,7 @@ typedef NS_ENUM(NSInteger, MLSetupState) {
     self.tableView.backgroundColor = MLBackgroundColor();
     self.tableView.tintColor = MLAccentColor();
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
+    self.navigationItem.rightBarButtonItem.tintColor = MLAccentColor(); // iOS 26 ignores the bar's color here
     NSNotificationCenter* center = [NSNotificationCenter defaultCenter];
     // Back from the iPad's settings, or from a permission question
     [center addObserver:self selector:@selector(checkAgain) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -556,6 +557,7 @@ typedef NS_ENUM(NSInteger, MLPointerRow) {
     self.tableView.backgroundColor = MLBackgroundColor();
     self.tableView.tintColor = MLAccentColor();
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
+    self.navigationItem.rightBarButtonItem.tintColor = MLAccentColor(); // iOS 26 ignores the bar's color here
 }
 
 - (void)done {
@@ -931,12 +933,6 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     return self;
 }
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    // On iPad the Done button takes its color from here instead of the bar
-    self.view.tintColor = MLAccentColor();
-}
-
 - (void)viewDidDisappear:(BOOL)animated {
     [super viewDidDisappear:animated];
     if (self.isBeingDismissed && _closed != nil) {
@@ -986,6 +982,7 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     guide.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone primaryAction:[UIAction actionWithHandler:^(UIAction* action) {
         [weakNav dismissViewControllerAnimated:YES completion:nil];
     }]];
+    guide.navigationItem.rightBarButtonItem.tintColor = MLAccentColor();
     return nav;
 }
 
@@ -1013,6 +1010,7 @@ typedef NS_ENUM(NSInteger, MLSettingsRowKind) {
     self.tableView.estimatedRowHeight = 52;
     self.navigationItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
+    self.navigationItem.rightBarButtonItem.tintColor = MLAccentColor(); // iOS 26 ignores the bar's color here
     [self makePreview];
     [self refresh];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refresh) name:MLTailnetChangedNotification object:nil];
