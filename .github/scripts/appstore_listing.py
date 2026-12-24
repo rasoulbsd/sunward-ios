@@ -51,25 +51,25 @@ FREQUENCY = ("alcoholTobaccoOrDrugUseOrReferences contests gamblingSimulated gun
 age = get("appInfos/%s/ageRatingDeclaration" % info)["data"]["id"]
 patch("ageRatingDeclarations", age, {**{k: False for k in YES_NO}, **{k: "NONE" for k in FREQUENCY}})
 
-# Every country outside the EU, which first needs the seller's trader declaration in App Store Connect
-EU = "AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE".split()
+# Left out for now: the EU needs the seller's trader declaration, mainland China an ICP filing
+LEFT_OUT = "CHN AUT BEL BGR HRV CYP CZE DNK EST FIN FRA DEU GRC HUN IRL ITA LVA LTU LUX MLT NLD POL PRT ROU SVK SVN ESP SWE".split()
 if not send("GET", "apps/%s/appAvailabilityV2" % aid, quiet=True):
     countries = [t["id"] for t in get("territories", limit=200)["data"]]
     if send("POST", "v2/appAvailabilities", {
             "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": True}, "relationships": {
                 "app": {"data": {"type": "apps", "id": aid}},
                 "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": "${%s}" % c} for c in countries]}}},
-            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": c not in EU},
+            "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": c not in LEFT_OUT},
                           "relationships": {"territory": {"data": {"type": "territories", "id": c}}}} for c in countries]}):
         print("ok available in", len(countries), "countries")
 else:
     changed = 0
     page = send("GET", "v2/appAvailabilities/%s/territoryAvailabilities?include=territory&limit=200" % aid)
     for row in page["data"]:
-        wanted = row["relationships"]["territory"]["data"]["id"] not in EU
+        wanted = row["relationships"]["territory"]["data"]["id"] not in LEFT_OUT
         if row["attributes"]["available"] != wanted:
             changed += bool(send("PATCH", "territoryAvailabilities/" + row["id"], {"data": {"type": "territoryAvailabilities", "id": row["id"], "attributes": {"available": wanted}}}))
-    print("ok countries: %d changed, %d in the store" % (changed, sum(r["relationships"]["territory"]["data"]["id"] not in EU for r in page["data"])))
+    print("ok countries: %d changed, %d in the store" % (changed, sum(r["relationships"]["territory"]["data"]["id"] not in LEFT_OUT for r in page["data"])))
 # Free
 prices = send("GET", "appPriceSchedules/%s/manualPrices?include=appPricePoint" % aid, quiet=True) or {}
 if not prices.get("data"):
