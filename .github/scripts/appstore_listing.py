@@ -60,8 +60,20 @@ if not send("GET", "apps/%s/appAvailabilityV2" % aid, quiet=True):
             "included": [{"type": "territoryAvailabilities", "id": "${%s}" % c, "attributes": {"available": True},
                           "relationships": {"territory": {"data": {"type": "territories", "id": c}}}} for c in countries]}):
         print("ok available in", len(countries), "countries")
-for p in get("appPriceSchedules/%s/manualPrices" % aid, include="appPricePoint")["included"]:
-    print("price", p["attributes"].get("customerPrice"))
+# Free
+prices = send("GET", "appPriceSchedules/%s/manualPrices?include=appPricePoint" % aid, quiet=True) or {}
+if not prices.get("data"):
+    points = get("apps/%s/appPricePoints" % aid, **{"filter[territory]": "CAN", "limit": 200})["data"]
+    free = [p["id"] for p in points if float(p["attributes"]["customerPrice"]) == 0][0]
+    if send("POST", "appPriceSchedules", {
+            "data": {"type": "appPriceSchedules", "relationships": {
+                "app": {"data": {"type": "apps", "id": aid}}, "baseTerritory": {"data": {"type": "territories", "id": "CAN"}},
+                "manualPrices": {"data": [{"type": "appPrices", "id": "${free}"}]}}},
+            "included": [{"type": "appPrices", "id": "${free}", "attributes": {"startDate": None},
+                          "relationships": {"appPricePoint": {"data": {"type": "appPricePoints", "id": free}}}}]}):
+        print("ok price: free")
+else:
+    print("price already set:", [p["attributes"]["customerPrice"] for p in prices.get("included", []) if p["type"] == "appPricePoints"])
 
 version = get("apps/%s/appStoreVersions" % aid)["data"][0]["id"]
 patch("appStoreVersions", version, {"versionString": VERSION, "copyright": "2026 Rasoul Bousaeedi; portions by the Moonlight contributors"})
@@ -71,7 +83,9 @@ print("build", builds[0]["attributes"]["version"])
 
 review = {"notes": text("review-notes.txt"), "demoAccountRequired": False}
 detail = (send("GET", "appStoreVersions/%s/appStoreReviewDetail" % version, quiet=True) or {}).get("data")
-if detail:
+if detail and detail["attributes"]["notes"] == review["notes"]:
+    print("same review notes")
+elif detail: # Works once the contact details are filled in
     patch("appStoreReviewDetails", detail["id"], review)
 elif send("POST", "appStoreReviewDetails", {"data": {"type": "appStoreReviewDetails", "attributes": review,
           "relationships": {"appStoreVersion": {"data": {"type": "appStoreVersions", "id": version}}}}}):
