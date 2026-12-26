@@ -20,7 +20,8 @@ code { overflow-wrap: anywhere; }
 .muted { color: var(--muted); }
 .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; padding: 40px 0 72px; }
 .hero h1 { font-size: clamp(36px, 5vw, 54px); margin-top: 0; }
-.status { font-weight: 600; margin-bottom: 4px; }
+.get { display: inline-block; background: var(--accent); color: #141415; font-weight: 600; text-decoration: none; padding: 12px 22px; border-radius: 12px; }
+.get:hover { background: #F6B25F; }
 .scene { width: 100%; height: auto; display: block; }
 .sun { animation: rise 1.6s cubic-bezier(.22,1,.36,1) .2s both; }
 .glint { animation: glint 1.2s ease-out .8s both; }
